@@ -5000,6 +5000,36 @@ sub lente_medicion {
                                 js_de_la_pagina("$ROOT$opt{gracias}", sin_com($g->{body} // ''));
                 }
             }
+            # 🔴 29-nov-2026 · TRES COSAS QUE SE LEEN DEL JS ENTERO, antes de contar (lo pidio una web de
+            #    servicios: MED-03 le cerraba la puerta con «4 de 4 eventos emitidos» y GA4 recibia los cuatro).
+            #    1 · GA4 DIRECTO. La pagina carga su propio gtag.js con un G- (`gtag/js?id=G-…`): un
+            #        `gtag('event', 'x')` va a GA4 sin pasar por el contenedor, y un REENVIO con el nombre en
+            #        una variable (`gtag('event', o.event, { send_to })`, dentro del ayudante que empuja al
+            #        dataLayer) manda ahi todo lo que empuja. Lo que el contenedor no escucha y va asi no es
+            #        la conversion muerta de site-d: llega a GA4. Es AVISO, porque ninguna etiqueta del
+            #        contenedor (Ads, Meta) lo ve. Sin el gtag.js de un G-, o sin reenvio ni gtag literal,
+            #        sigue siendo FALLO. Control: med03-gtag-directo (AVISO), med03-gtag-sin-reenvio y
+            #        med03-reenvio-sin-ga (FALLO).
+            #    2 · EL AYUDANTE LOCAL. `function push(o) { dataLayer.push(o); … }` y despues
+            #        `push({ event: 'lead_thanks' })`: la llamada no lleva el punto de `.push(` y no se leia.
+            #        Se leen las llamadas a una funcion de un solo argumento que empuja ESE argumento.
+            #    3 · data-thanks NO SIEMPRE ES EL NOMBRE. El blueprint lo empuja como evento
+            #        (`push({ event: ev })`); esa web lo lee en una variable y la manda como parametro
+            #        (`push({ event: 'lead_thanks', lead_type: gracias })`), y aqui se cruzaba «lead», un
+            #        evento que no existe. Si el JS lee data-thanks en una variable y esa variable va de valor
+            #        de otra clave y nunca de `event`, el valor no es un evento. Si no se encuentra el lector,
+            #        cuenta como siempre (site-d: el elemento en la variable, getAttribute en el push).
+            my $todo = join "\n", grep { defined } @scan;
+            my ($ga_id) = $todo =~ m{googletagmanager\.com/gtag/js\?id=(G-[A-Z0-9]+)}i;
+            my $reenvio = $todo =~ /gtag\(\s*['"]event['"]\s*,\s*(?!['"])[A-Za-z_\$][\w.\$]*(?:\[[^\]]*\])?\s*[,)]/;
+            my %gtag_lit;
+            my %ayudante;
+            $ayudante{$1} = 1 while $todo =~ /function\s+([A-Za-z_\$][\w\$]*)\s*\(\s*([A-Za-z_\$][\w\$]*)\s*\)\s*\{[^{}]*?dataLayer\.push\(\s*\2\s*\)/g;
+            $ayudante{$1} = 1 while $todo =~ /(?<![\w.\$])([A-Za-z_\$][\w\$]*)\s*=\s*(?:function\s*)?\(\s*([A-Za-z_\$][\w\$]*)\s*\)\s*(?:=>\s*)?\{?[^{}]*?dataLayer\.push\(\s*\2\s*\)/g;
+            my @lector = $todo =~ /(?:var|let|const)\s+([A-Za-z_\$][\w\$]*)\s*=\s*[^;\n]*?(?:getAttribute\(\s*['"]data-thanks['"]\s*\)|\.dataset\.thanks\b)/g;
+            my $thanks_param = @lector
+                && !(grep { my $v = $_; $todo =~ /(?<![\w.\$])['"]?event['"]?\s*:\s*\Q$v\E(?![\w\$])/ } @lector)
+                && (grep { my $v = $_; $todo =~ /(?<![\w.\$])['"]?[A-Za-z_\$][\w\$]*['"]?\s*:\s*\Q$v\E(?![\w\$])/ } @lector);
             for my $s (@scan) {
                 next unless defined $s;
                 # ⚠️ `$emit{$1}++ for $s =~ /.../g` ES UN BUG SILENCIOSO: en un
@@ -5049,8 +5079,11 @@ sub lente_medicion {
                     next unless exists $obj_ev{$id};
                     if ($obj_ev{$id} ne '') { $emit{$obj_ev{$id}}++ } else { $compuestos++ }
                 }
-                $emit{$_}++ for $s =~ /gtag\(\s*['"]event['"]\s*,\s*['"]([a-z0-9_]+)['"]/gi;
-                $emit{$_}++ for $s =~ /data-thanks\s*=\s*["']([a-z0-9_]+)["']/gi;
+                for my $n ($s =~ /gtag\(\s*['"]event['"]\s*,\s*['"]([a-z0-9_]+)['"]/gi) { $emit{$n}++; $gtag_lit{$n} = 1 }
+                for my $f (sort keys %ayudante) {
+                    $emit{$_}++ for $s =~ /(?<![\w.\$])\Q$f\E\(\s*\{[^{}]*?(?<![\w.\$'"])['"]?event['"]?\s*:\s*['"]([a-z0-9_]+)['"](?!\s*\+)/gi;
+                }
+                unless ($thanks_param) { $emit{$_}++ for $s =~ /data-thanks\s*=\s*["']([a-z0-9_]+)["']/gi }
             }
             my $nota_comp = $compuestos ? " · y $compuestos con un nombre que el JS compone (sin cruzar: no se puede leer)" : '';
             delete $emit{$_} for qw(gtm_js gtm_dom gtm_load js config);
@@ -5091,6 +5124,9 @@ sub lente_medicion {
             my @por_otro   = $preds ? grep { !$oye->($_) && $envia->($_) } sort keys %emit : ();
             my %otro = map { $_ => 1 } @por_otro;
             my @sinescucha = grep { !$oye->($_) && !$otro{$_} } sort keys %emit;
+            my @por_gtag = $ga_id ? grep { $reenvio || $gtag_lit{$_} } @sinescucha : ();
+            my %pg = map { $_ => 1 } @por_gtag;
+            @sinescucha = grep { !$pg{$_} } @sinescucha;
             my $patron_ilegible = !$preds && $cjs =~ /"function"\s*:\s*"_(?:re|cn|sw|ew)"/;
             if (@sinescucha && $patron_ilegible) {
                 nv(lente=>'MEDICION', id=>'MED-03', titulo=>'cruce eventos <-> disparadores del contenedor',
@@ -5107,7 +5143,14 @@ sub lente_medicion {
                       dato=>scalar(@sinescucha).' de '.scalar(keys %emit).' eventos emitidos',
                       umbral=>'0 · todo nombre emitido aparece en gtm.js',
                       proc=>'G1 · site-d emite page_view_gracias y el contenedor escucha thank_you_view: TRES etiquetas de Ads que no han disparado nunca',
-                      hacer=>'o se renombra el evento en la pagina, o se anade el disparador en GTM. Y despues se comprueba en Ads que llega (MED-13)'.($compuestos ? ". Ademas, $compuestos push con un nombre que compone el JS, sin cruzar: mirarlos en GTM Vista previa" : ''));
+                      hacer=>'o se renombra el evento en la pagina, o se anade el disparador en GTM. Y despues se comprueba en Ads que llega (MED-13)'.($compuestos ? ". Ademas, $compuestos push con un nombre que compone el JS, sin cruzar: mirarlos en GTM Vista previa" : '').(@por_gtag ? '. Aparte, '.scalar(@por_gtag).' van a GA4 directos por gtag.js ('.join(' · ', @por_gtag).')' : ''));
+            } elsif (@por_gtag) {
+                aviso(lente=>'MEDICION', id=>'MED-03', titulo=>'el evento va a GA4 directo por gtag.js: el contenedor no lo escucha',
+                      donde=>join(' · ', @por_gtag),
+                      dato=>scalar(@por_gtag).' de '.scalar(keys %emit)." eventos emitidos no los escucha ningun activador del contenedor, y la pagina los manda a GA4 ($ga_id) con gtag('event', ".($reenvio ? '…) desde un reenvio con el nombre en una variable' : "'nombre')").(@por_otro ? ' · y '.scalar(@por_otro).' que el contenedor manda por otro activador ('.join(' · ', @por_otro).')' : '').$nota_comp,
+                      umbral=>'todo nombre emitido lo escucha un activador sobre {{Event}}, o llega a GA4 por otro camino que se ha comprobado',
+                      proc=>'G1 · 29-nov-2026: una web de servicios, cuatro eventos que GA4 recibe sin GTM y MED-03 en FALLO',
+                      hacer=>'comprobar en GA4 (Tiempo real, o el informe de eventos) que llegan; y con ANUNCIOS, que ninguna conversion del contenedor (Ads, Meta) los espera: lo que va directo a GA4 no dispara ninguna etiqueta de GTM');
             } elsif (@por_otro) {
                 aviso(lente=>'MEDICION', id=>'MED-03', titulo=>'el contenedor manda el evento por OTRO activador: lo que empuja la pagina no lo escucha nadie',
                       donde=>join(' · ', @por_otro),

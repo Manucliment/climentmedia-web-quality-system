@@ -749,6 +749,20 @@ texto  "MED-03 · el nombre de la variable se cruza"                 SI "por un 
        perl $QA https://climentmedia.com --repo fixtures-lenses/med03-push-variable --contenedor fixtures-lenses/contenedor-med03-patron.js $_M03
 texto  "MED-03 · y cuenta 2 compuestos de los 6 push"               SI "y 2 con un nombre que el JS compone" \
        perl $QA https://climentmedia.com --repo fixtures-lenses/med03-push-variable --contenedor fixtures-lenses/contenedor-med03-patron.js $_M03
+# 🔴 29-nov-2026 · GA4 DIRECTO POR gtag.js. Una web de servicios carga su GA4 con gtag.js y reenvia con
+#    gtag('event', o.event, { send_to }) cada evento que empuja su ayudante local `push(o)`: el contenedor no
+#    escucha ninguno y GA4 los recibe. MED-03 le cerraba la puerta (FALLO «4 de 4»). Ahora es AVISO, y el ayudante
+#    sin punto (`push({ event: 'lead_thanks' })`) se lee; data-thanks="lead", que su JS manda como parametro
+#    (lead_type), ya no se cruza como el evento «lead». Visto en ROJO contra el gate anterior (FALLO, y DONDE
+#    «cita_click · lead»). Los dos espejos siguen en FALLO: gtag.js sin reenvio, y reenvio sin gtag.js de un G-.
+espera "MED-03 · GA4 directo por gtag.js y un reenvio: AVISO"       AVISO   MED-03 \
+       perl $QA https://climentmedia.com --repo fixtures-lenses/med03-gtag-directo --contenedor fixtures-lenses/contenedor-med03-patron.js $_M03 --gracias /merci.html
+texto  "MED-03 · lee el ayudante local, no el tipo de data-thanks"  SI "DONDE  cita_click · lead_thanks" \
+       perl $QA https://climentmedia.com --repo fixtures-lenses/med03-gtag-directo --contenedor fixtures-lenses/contenedor-med03-patron.js $_M03 --gracias /merci.html
+espera "MED-03 · gtag.js cargado y sin reenvio: FALLO"              FALLO   MED-03 \
+       perl $QA https://climentmedia.com --repo fixtures-lenses/med03-gtag-sin-reenvio --contenedor fixtures-lenses/contenedor-med03-patron.js $_M03
+espera "MED-03 · reenvio sin gtag.js de un G-: FALLO"               FALLO   MED-03 \
+       perl $QA https://climentmedia.com --repo fixtures-lenses/med03-reenvio-sin-ga --contenedor fixtures-lenses/contenedor-med03-patron.js $_M03
 # ⚠️ `--sin-recibo` en TODA prueba que apunte a un repo de verdad (anadido el
 #    11-ago-2026). Sin el, estas dos lineas escribian un `.qa-recibo` DENTRO de
 #    site-d-web cada vez que se corria la bateria —y encima un recibo de

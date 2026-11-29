@@ -690,6 +690,19 @@ without blocking. Why the order changed is trap §89.
   built name counts as composed. An object without that key, `{ origin: event }`,
   `{ event_id }` and `push(arguments)` do not count. One of our sites, with a branch that
   drops its only quoted event, went from "no named event" to "the JS builds the name".
+- **MED-03 knows GA4 can hear an event without the container.** A services site loads
+  `gtag/js?id=G-…` beside its container, and its helper forwards each event with
+  `gtag('event', o.event, { send_to })`: GA4 got all four events, and MED-03 said FAIL
+  because no trigger listened. When the page loads gtag.js with its own `G-` and forwards
+  through a variable (or sends that name as a quoted `gtag('event', 'x')`), an unheard
+  event is a WARN naming the measurement ID. Loading gtag.js without a forwarder, or a
+  forwarder without gtag.js, is still a FAIL (two mirror cases). Two readings changed with
+  it: a local helper that pushes its only argument (`function push(o){ dataLayer.push(o) }`)
+  is read, so `push({ event: 'x' })` counts; and `data-thanks="lead"` is not an event
+  when the JS reads that attribute into a value (`lead_type: v`) and never into `event:`.
+  On nine live sites, two verdicts moved: the services site from FAIL to WARN, and one
+  whose helper pushes an event nobody listens to, from WARN to FAIL. Its container's
+  predicates were read by hand: the FAIL is real.
 - **REN-05's fingerprint is what was decided, not how it was measured (`CLAVE=`).** Its
   data line carries how many pages were measured, which came out worst and the exact KB,
   so the same site under the same decision gave three fingerprints with 1, 3 and 40
