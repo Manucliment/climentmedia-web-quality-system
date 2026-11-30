@@ -456,7 +456,11 @@ The census on the nine sites that upload this way: 0 extra files, so it stops fr
   the breadcrumb and the footer, which it used to leave out with everything outside `<main>`
   (a breadcrumb at 3.6:1 on four pages of a shop, seen by nobody). That part **only warns**,
   as an `aviso:` line under the gate's verdict, until `deploy.conf` says `CROMO_GATE=para`;
-  the door then passes `"cromo":"para"` to the gate and it is a failure like any other;
+  the door then passes `"cromo":"para"` to the gate and it is a failure like any other.
+  Since 2026-11-30 its type scale counts the text of an SVG drawing **as painted** (font-size
+  times the viewBox scale, from `getScreenCTM()`), not as declared. A note names any drawing size
+  that the page does not write in HTML, and any drawing text painted below 11 px (that one is
+  measured by M5 of `mobile-gate`). The note does not count toward the verdict yet;
 - `measure-screens.js` at 1298 and 390;
 - `mobile-gate.js` at 360, 390, 1366 and 1440;
 - `mobile-menu-gate.js` at 390;

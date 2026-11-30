@@ -732,11 +732,27 @@ const cplMediana = mediana(lectura);
 const cplMalos = cpls.filter(c => c.cpl > 80).sort((a, b) => b.cpl - a.cpl);
 
 const textoPropio = el => [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 1);
-const fuentes = new Set(), espaciados = new Set();
+// 🔴 30-nov-2026 · LA LETRA DE UN DIBUJO SVG SE CUENTA COMO SE PINTA. Un <text> de un SVG con viewBox se pinta a su
+//    font-size POR la escala del viewBox, y getComputedStyle da el font-size sin escalar. El dibujo de una guia declara
+//    15, 16 y 21 px y a 1298 se pinta a 17,7, 18,9 y 24,8 (escala 1,18), tamanos que la pagina no escribe: el censo contaba
+//    15, 16 y 21, veia 4 saltos ciegos que nunca se pintan y no veia los tres niveles de mas. Aqui cuenta lo pintado
+//    (font-size x sqrt|det| de getScreenCTM(), la misma medida que M5 de mobile-gate), y lo que no esta en la escala se
+//    nombra aparte (abajo, fueraDeEscala).
+const fuentes = new Set(), fuentesHtml = new Set(), espaciados = new Set(), letraDibujo = [];
 for (const el of raiz.querySelectorAll('*')) {
   if (esCromo(el) || !visible(el)) continue;
   const s = getComputedStyle(el);
-  if (textoPropio(el)) fuentes.add(Math.round(parseFloat(s.fontSize) * 10) / 10);
+  if (textoPropio(el)) {
+    const css = parseFloat(s.fontSize);
+    let px = css;
+    if (typeof SVGElement !== 'undefined' && el instanceof SVGElement && el.getScreenCTM) {
+      const m = el.getScreenCTM();
+      const escala = m ? Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) : 1;
+      if (escala > 0) px = css * escala;
+      letraDibujo.push({ txt: el.textContent.trim().replace(/\s+/g, ' ').slice(0, 40), css, px: Math.round(px * 10) / 10, escala });
+    } else fuentesHtml.add(Math.round(css * 10) / 10);
+    fuentes.add(Math.round(px * 10) / 10);
+  }
   ['marginTop', 'marginBottom', 'paddingTop', 'paddingBottom', 'rowGap'].forEach(k => {
     const v = Math.round(parseFloat(s[k]) || 0); if (v > 0) espaciados.add(v);
   });
@@ -746,6 +762,20 @@ for (const el of raiz.querySelectorAll('*')) {
 const banda = [...fuentes].filter(v => v >= 11 && v <= 28).sort((a, b) => a - b);
 let saltosCiegos = 0;
 for (let i = 1; i < banda.length; i++) if (banda[i] / banda[i - 1] < 1.08) saltosCiegos++;
+// La letra pintada de un dibujo, en la banda, que no es ninguno de los tamanos que la pagina escribe en HTML (a mas de
+// 0,5 px de todos): un nivel que la escala no tiene. company-brain a 1298 (30-nov): el dibujo declara 15, 16 y 21 y se
+// pinta a 17,7, 18,9 y 24,8; la pagina escribe 11,8 · 12 · 14 · 16 · 22,4. Por debajo de 11 px no es escala: es letra
+// chica, y la mide M5 de mobile-gate.
+const fueraDeEscala = [];
+const escalaHtml = [...fuentesHtml].filter(v => v >= 11 && v <= 28).sort((a, b) => a - b);
+{
+  const vistos = new Set();
+  for (const d of letraDibujo) {
+    if (d.px < 11 || d.px > 28 || !escalaHtml.length || vistos.has(d.px)) continue;
+    const cerca = escalaHtml.reduce((a, b) => Math.abs(b - d.px) < Math.abs(a - d.px) ? b : a);
+    if (Math.abs(cerca - d.px) > 0.5) { vistos.add(d.px); fueraDeEscala.push({ ...d, cerca }); }
+  }
+}
 
 /* ---------------------------------------------------------------------------
  * 4b · ANCHO-MIN — el contenedor REAL contra el declarado, y la celda
@@ -1523,6 +1553,24 @@ if (PERFIL.estructura && !rolesDeclarados.length)
   notas.push('sin `data-sec`: la anatomia por ROL no se ha comprobado (solo el cierre). ' +
              'Es informativo, no cuenta para el veredicto');
 if (document.querySelector('main') === null) notas.push('la pagina no tiene <main>: se ha medido <body> menos nav/header/footer');
+{
+  const coma = x => String(Math.round(x * 10) / 10).replace('.', ',');
+  // NOTA, no aviso: es nueva (30-nov) y aqui 2 avisos hacen FALLA. Se sube a aviso cuando se haya visto en las webs.
+  const escalado = fueraDeEscala.some(d => Math.abs(d.escala - 1) > 0.02);
+  if (fueraDeEscala.length) notas.push(`ESCALA · la letra de un dibujo SVG se pinta a ${fueraDeEscala.length} tamano(s) que la pagina ` +
+    `no tiene (escribe ${escalaHtml.map(coma).join(' · ')} px): ` + fueraDeEscala.slice(0, 4).map(d => `«${d.txt}» a ${coma(d.px)} px ` +
+    `(${coma(d.css)} px x ${d.escala.toFixed(2).replace('.', ',')} del viewBox; el mas cercano, ${coma(d.cerca)})`).join(' · ') +
+    (escalado ? '. Arreglo probable: el SVG a escala 1 (el viewBox del ancho en que se ve y un max-width igual), o la letra del dibujo en HTML'
+              : '. Arreglo probable: el font-size del dibujo a uno de los de la pagina'));
+  // La que se pinta por debajo de 11 px sale de la banda (no es escala, es letra chica). Hasta el 30-nov su font-size SIN
+  // escalar entraba en la banda y daba saltos ciegos: company-brain FALLABA por 4 saltos entre tamanos que nunca se
+  // pintan. Ya no cuentan, y el defecto de verdad (letra de 7 a 10 px a 390) lo mide M5 de mobile-gate: se dice aqui
+  // para que un FALLA que desaparece no se lea como un arreglo.
+  const chicas = letraDibujo.filter(d => d.px < 11);
+  if (chicas.length) notas.push(`ESCALA · ${chicas.length} texto(s) de un dibujo SVG se pintan a menos de 11 px ` +
+    `(de ${coma(Math.min(...chicas.map(d => d.px)))} a ${coma(Math.max(...chicas.map(d => d.px)))} px; declaran ` +
+    `${[...new Set(chicas.map(d => coma(d.css)))].join(' · ')}): fuera de la banda de la escala. La letra chica la mide M5 de mobile-gate`);
+}
 // TODA regla que NO se ejecuta se dice. Ese fue el defecto que trajo ANCHO-MIN:
 // una comprobacion que no corre se lee igual que una que aprueba.
 if (!juzgaAncho)
@@ -1601,6 +1649,8 @@ return JSON.stringify({
     cromoMedidos, cromoNoMedibles, cromoFallan: malCromo.length, peoresCromo: malCromo.slice(0, 3),
     peoresContrastes: malContraste.slice(0, 3),
     tamanosDeFuenteEnBanda: banda.length, saltosCiegos, valoresDeEspaciado: espaciados.size,
+    // la letra de los dibujos SVG, pintada (cuenta en la banda asi), y la que se pinta a un tamano que la pagina no tiene
+    letraDibujo: { textos: letraDibujo.length, fueraDeEscala: fueraDeEscala.map(d => ({ txt: d.txt, px: d.px, css: d.css, cerca: d.cerca })) },
     pliegue: innerHeight,
     heroAcciones: accHero.length, accionesDelBloque1: accBloque1.length,
     heroConversion: accHero.filter(convierte).map(a => a.getAttribute('href') || a.tagName),

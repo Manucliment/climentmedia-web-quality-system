@@ -388,6 +388,19 @@ regla T-alias-blog      "$(tipo_fx blog)"            $TB '{}' 'no esta en la tab
 regla T-alias-guion     "$(tipo_fx politica-tienda)" $TB '{}' 'sin anatomia medida' si
 regla T-servicio-medido "$(tipo_fx servicio)"        $TB '{}' 'sin anatomia medida' no
 
+echo
+echo "=========== ESCALA · la letra de un dibujo SVG se cuenta como se PINTA (30-nov-2026) ==="
+# The census read getComputedStyle, which gives an SVG <text> its font-size WITHOUT the viewBox scale. A guide drew at
+# 17,7 / 18,9 / 24,8 px at 1298 and the census counted 15 / 16 / 21: it saw blind jumps that are never painted, and missed
+# three sizes the page does not have. Same page scale in all four (12, 16, 20, 25 px); the drawing declares 12, 16 and 20.
+# S1-S3 and S6 are red against the old census (no ESCALA line, 0 jumps); S4-S5 are the scale-1 mirror, the same in both.
+regla S1-dib-cerca   "$D/svg-text-off-scale.html" - '{}' 'ESCALA · la letra de un dibujo SVG se pinta a 3 tamano(s)' si
+regla S2-dib-saltos  "$D/svg-text-off-scale.html" - '{}' '3 saltos tipograficos'                                    si
+regla S3-dib-lejos   "$D/svg-text-far-scale.html" - '{}' 'ESCALA · la letra de un dibujo SVG se pinta a 3 tamano(s)' si
+regla S4-dib-esc1    "$D/svg-text-scale1.html"    - '{}' 'ESCALA ·'                                                 no
+regla S5-esc1-saltos "$D/svg-text-scale1.html"    - '{}' 'saltos tipograficos'                                      no
+regla S6-dib-chica   "$D/svg-text-small.html"     - '{}' 'ESCALA · 3 texto(s) de un dibujo SVG se pintan a menos de 11 px' si
+
 # --- el numero, que es lo que faltaba ---------------------------------------
 echo
 for c in $CONOCIDOS; do

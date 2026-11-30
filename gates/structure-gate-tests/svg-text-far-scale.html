@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Drawing text scale</title>
+<!-- 30-nov-2026 · the text of an SVG drawing is painted at font-size x the viewBox scale. Page scale in HTML: 12, 16, 20
+     and 25 px. The drawing declares 12, 16 and 20 (on the scale) and is drawn at 708 px for a viewBox of 600 (scale 1.18), far from every page size. -->
+<style>body{font:16px/1.6 sans-serif;margin:0}main{max-width:52em;margin:0 auto;padding:1em}h1{font-size:34px}h2{font-size:25px}
+.lead{font-size:20px}.small{font-size:12px}svg{display:block;width:708px;height:auto}</style></head>
+<body><header><a href="/">Home</a></header>
+<main data-tipo="guia">
+<h1>A test headline</h1>
+<p class="lead">A lead paragraph at twenty pixels, one step above the body text on this page.</p>
+<section><h2>First block</h2><p>A paragraph of running prose, with no grid, table or accordion, long enough to count as reading in the gate. It goes on a little more to pass two hundred characters and be measured as a real paragraph.</p>
+<svg viewBox="0 0 600 200" role="img" aria-label="A drawing"><rect x="0" y="0" width="600" height="200" fill="#eef"/>
+<text x="20" y="40" font-size="20">Drawing title</text><text x="20" y="90" font-size="16">A label inside the drawing</text>
+<text x="20" y="140" font-size="12">A small note inside the drawing</text></svg>
+<p class="small">A small caption under the drawing, at twelve pixels.</p></section>
+<section><h2>Second block</h2><p>Another paragraph of running prose, with no grid, table or accordion, long enough to count as reading in the gate. It goes on a little more to pass two hundred characters and be measured as a real paragraph.</p></section>
+<section><h2>Third block</h2><p>Another paragraph of running prose, with no grid, table or accordion, long enough to count as reading in the gate. It goes on a little more to pass two hundred characters and be measured as a real paragraph.</p></section>
+</main>
+<footer><a href="/legal/">Legal</a></footer>
+</body></html>
