@@ -714,6 +714,12 @@ without blocking. Why the order changed is trap §89.
   crosses and the weight in 100 KB tiers. One more host, or the next tier, fingerprints
   differently. An entry signed with the old `DATO= DONDE=` keeps matching while those
   hold. `config/accepted.conf.example` now names the labels as the report prints them.
+- **REN-11b (2026-11-30): the LCP image is not lazy.** The snippet now records which
+  element the browser painted as the LCP (`lcp_elemento`: tag, `loading`, `fetchpriority`,
+  `src`). An `<img loading="lazy">` there is a FAIL, an `<img>` without
+  `fetchpriority="high"` a WARN, a headline as LCP says nothing. Copied from `next/image`.
+  A DOM captured with an older snippet has no key and gets no line: REN-11 still judges
+  the time.
 - **REN-11 is fingerprinted by Google's band, not by the millisecond.** Two captures of
   the same page never give the same LCP, so an acceptance signed on the data line expired
   at the next capture, and D-057 could not call a slow LCP that production has too old.

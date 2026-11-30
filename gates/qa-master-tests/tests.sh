@@ -941,6 +941,14 @@ espera "LCP lento y CLS sin medir: lo medido falla igual"   FALLO   REN-11 perl 
 espera "LCP y CLS medidos y buenos: PASA"                  PASA    REN-11 perl $QA http://site-c.example/ --solo rendimiento --dom dom-lcp-y-cls-medidos.json --cache "$CACHE"
 texto  "el snippet lee el LCP con PerformanceObserver"     SI "type: 'largest-contentful-paint', buffered: true" perl $QA --snippet
 texto  "...y ya no con getEntriesByType"                   NO "getEntriesByType('largest-contentful-paint')" perl $QA --snippet
+# 30-nov-2026 · REN-11b, copiado de next/image (Vercel): la imagen del LCP no va en
+#    diferido y lleva fetchpriority="high". Antes de la regla, el primero salia AUSENTE.
+espera "REN-11b · el LCP es <img loading=lazy>: FALLO"     FALLO   REN-11b perl $QA http://site-c.example/ --solo rendimiento --dom dom-ren11b-lcp-lazy.json --cache "$CACHE"
+espera "REN-11b · LCP <img> sin fetchpriority: AVISO"      AVISO   REN-11b perl $QA http://site-c.example/ --solo rendimiento --dom dom-ren11b-sin-prioridad.json --cache "$CACHE"
+espera "REN-11b · LCP <img fetchpriority=high>: PASA"      PASA    REN-11b perl $QA http://site-c.example/ --solo rendimiento --dom dom-ren11b-bien.json --cache "$CACHE"
+espera "REN-11b · el LCP es un titular: no aplica"         AUSENTE REN-11b perl $QA http://site-c.example/ --solo rendimiento --dom dom-ren11b-lcp-texto.json --cache "$CACHE"
+espera "REN-11b · DOM de un snippet viejo: no dice nada"   AUSENTE REN-11b perl $QA http://site-c.example/ --solo rendimiento --dom dom-lcp-y-cls-medidos.json --cache "$CACHE"
+texto  "el snippet dice que elemento es el LCP"            SI "out.lcp_elemento = el ?" perl $QA --snippet
 espera "error maquetado con 403 y testigo que miente"     NOVERIF EST-06  perl $QA http://site-c.example/ --solo estructura --dom dom-error-maquetado.json --cache "$CACHE"
 espera "JSON sin testigo: no prueba nada"                 NOVERIF EST-06  perl $QA http://site-c.example/ --solo estructura --dom dom-sin-testigo.json --cache "$CACHE"
 # 3-nov-2026 · LA DENSIDAD DE UNA SOLA FUENTE: el snippet lleva measure-screens.js dentro

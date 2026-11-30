@@ -3567,6 +3567,34 @@ my $REN_PARCIAL = (@muestra < $REN_DE)
            proc=>'PC2 · 0 apariciones de LCP/CLS en toda la documentacion, verificado',
            hacer=>'perl qa-master.pl --snippet > s.js  ·  node gates/run-gate.js <url> 1298 900 s.js | tail -n +2 > s.json (agente de Chrome normal)  ·  --dom s.json');
     }
+    # REN-11b · 30-nov-2026 · LA IMAGEN DEL LCP NO SE CARGA EN DIFERIDO. Copiado de
+    #    next/image (nextjs.org/docs/app/api-reference/components/image, leido el
+    #    30-nov): la imagen de la primera pantalla lleva loading="eager" y
+    #    fetchPriority="high"; el resto, lazy. Ningun gate miraba QUE elemento es el
+    #    LCP: REN-11 mide cuanto tarda, no por que. Lo mide el Chrome que pinta (el
+    #    elemento de la ultima entrada de largest-contentful-paint), no una conjetura
+    #    sobre «la primera <img>». Un DOM de un snippet de antes del 30-nov no trae la
+    #    clave y esta regla no dice nada: REN-11 sigue juzgando el tiempo.
+    if (!$DOM_NO_VALE && ref $DOM{lcp_elemento} eq 'HASH' && uc($DOM{lcp_elemento}{tag} // '') eq 'IMG') {
+        my $e = $DOM{lcp_elemento};
+        my $src = $e->{src} // ''; $src =~ s{^https?://[^/]+}{};
+        if (lc($e->{loading} // '') eq 'lazy') {
+            fallo(lente=>'RENDIMIENTO', id=>'REN-11b', titulo=>'la imagen del LCP se carga en diferido',
+                  clave=>$src, dato=>"<img loading=\"lazy\"> es el LCP: $src",
+                  umbral=>'la imagen de la primera pantalla: loading="eager" (o sin loading) y fetchpriority="high"',
+                  proc=>'next/image (Vercel): above the fold, eager + fetchPriority high',
+                  hacer=>'quitar loading="lazy" a esa imagen y ponerle fetchpriority="high"');
+        } elsif (lc($e->{fetchpriority} // '') ne 'high') {
+            aviso(lente=>'RENDIMIENTO', id=>'REN-11b', titulo=>'la imagen del LCP sin fetchpriority="high"',
+                  clave=>$src, dato=>"el LCP es <img> sin prioridad: $src",
+                  umbral=>'fetchpriority="high" en la imagen del LCP',
+                  proc=>'next/image (Vercel): above the fold, eager + fetchPriority high',
+                  hacer=>'poner fetchpriority="high" a esa imagen (y solo a esa)');
+        } else {
+            pasa(lente=>'RENDIMIENTO', id=>'REN-11b', titulo=>'la imagen del LCP sin diferir y con prioridad',
+                 dato=>$src);
+        }
+    }
     d057_del_dom($r_dom);
 }
 
@@ -7003,6 +7031,14 @@ sub snippet_js_plantilla {
     po.observe({ type: 'largest-contentful-paint', buffered: true });
     const lcp = po.takeRecords(); po.disconnect();
     out.lcp_ms = lcp.length ? Math.round(lcp[lcp.length-1].startTime) : null;
+    // 30-nov-2026 · QUE elemento es el LCP (REN-11b). Copiado de next/image: la
+    // imagen de la primera pantalla va con loading="eager" y fetchpriority="high";
+    // loading="lazy" la retrasa hasta que el navegador sabe que se ve.
+    const el = lcp.length ? lcp[lcp.length-1].element : null;
+    out.lcp_elemento = el ? {
+      tag: el.tagName, loading: el.getAttribute('loading'),
+      fetchpriority: el.getAttribute('fetchpriority'),
+      src: (el.currentSrc || el.getAttribute('src') || '').slice(0, 160) } : null;
   } catch (e) { out.lcp_ms = null; }
   // El CLS, igual: los desplazamientos de la carga quedan en el bufer y se suman
   // sin input reciente. Es la SUMA de todos, no la peor ventana: una cota por

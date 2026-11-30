@@ -102,6 +102,12 @@ encode images" audit compares against WebP at quality 85.
   photo gets **re-encoded**, not copied. See §4.
 - **`natural_width ≤ 2 × declared_width`** (headroom for a 2× display). One logo was 1080×1080
   declared at 40×40: **729× the pixels needed**, and the visitor pays for them.
+- **The LCP image is never lazy, and carries `fetchpriority="high"`** (copied on 2026-11-30
+  from `next/image`: above the fold, `loading="eager"` + `fetchPriority="high"`; everything
+  else `loading="lazy"`). Only that one image gets the priority: two high-priority images
+  compete for the same bandwidth. `REN-11b` reads which element the browser painted as the
+  LCP (from `--dom`): `loading="lazy"` on it is a **FAIL**, no `fetchpriority="high"` a WARN.
+  It does not guess "the first `<img>`": a hero can be a headline.
 
 ### 1.3 · Fonts
 
@@ -112,6 +118,7 @@ encode images" audit compares against WebP at quality 85.
 | `font-display` | `swap`, mandatory |
 | `preload` | **Only** the faces used above the fold |
 | `Cache-Control` on fonts | **one year** |
+| Fallback metrics | when `SALTOS-CLS` or the layout-shift probe blames the font swap: an `@font-face` for the fallback (`local('Arial')`) with `size-adjust`, `ascent-override`, `descent-override` matching the web font, the technique `next/font` applies by default (`adjustFontFallback`). Not gated |
 
 CALIBRATED, and this is the number that changes the conversation: **one site serves the SAME
 two families as another** in **2 files / 45 KB**, against **4 files / 254 KB.**
