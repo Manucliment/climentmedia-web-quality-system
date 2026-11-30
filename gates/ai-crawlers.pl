@@ -85,6 +85,18 @@ my @BOTS = (
   [ 'Perplexity-User','requerido', 'Perplexity, peticion en vivo' ],
   [ 'Bingbot',        'requerido', 'alimenta Copilot' ],
   [ 'GoogleOther',    'requerido', 'Google, usos distintos de la busqueda' ],
+  # 30-nov-2026 · faltaban. Cruce con el directorio de bots verificados de Vercel
+  # (vercel.com/docs/bot-management, leido el 30-nov; categorias ai_crawler y
+  # ai_assistant). Los que BUSCAN o traen la pagina a quien pregunta van como
+  # requeridos, igual que los de OpenAI, Anthropic y Perplexity; los que solo
+  # entrenan, como aviso. El nombre se compara sin mayusculas, asi que la grafia
+  # no cambia el veredicto.
+  [ 'Applebot',       'requerido', 'Apple, la busqueda de Siri y Spotlight (Applebot-Extended es solo el permiso de entrenar)' ],
+  [ 'DuckAssistBot',  'requerido', 'DuckDuckGo, las respuestas con cita de su asistente' ],
+  [ 'MistralAI-User', 'requerido', 'Mistral, peticion en vivo cuando un usuario de Le Chat pregunta' ],
+  [ 'Amazonbot',      'aviso',     'Amazon, Alexa y sus respuestas; mezcla buscar y entrenar' ],
+  [ 'Meta-ExternalAgent','aviso',  'Meta, entrenamiento de Meta AI' ],
+  [ 'CCBot',          'aviso',     'Common Crawl, el corpus con el que entrenan muchos modelos' ],
   [ 'anthropic-ai',   'aviso',     'nombre antiguo de Anthropic; si esta bloqueado y ClaudeBot no, es un resto' ],
   [ 'Google-Extended','aviso',     'NO rastrea: solo controla el uso en Gemini. Bloquearlo no quita de la busqueda' ],
   [ 'Applebot-Extended','aviso',   'idem para Apple Intelligence' ],

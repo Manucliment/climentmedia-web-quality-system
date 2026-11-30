@@ -176,6 +176,19 @@ print "  " . '=' x 60 . "\n\n";
         qr/VEREDICTO: PASA.*aviso/s);
 }
 
+{
+  # 30-nov-2026 · los que faltaban (directorio de bots verificados de Vercel).
+  # Antes de anadirlos, este robots.txt salia en PASA: Siri y Spotlight sin
+  # poder leer la web y el gate en verde.
+  my ($rc, $out) = run('applebot-bloqueado', "User-agent: Applebot\nDisallow: /\n");
+  check('30-nov · Applebot bloqueado (busqueda de Siri) -> FALLA', $rc, $out, 1, qr/FALLA.*Applebot/s);
+  ($rc, $out) = run('mistral-user-bloqueado', "User-agent: mistralai-user\nDisallow: /\n");
+  check('30-nov · MistralAI-User bloqueado (en minusculas) -> FALLA', $rc, $out, 1, qr/FALLA.*MistralAI-User/s);
+  ($rc, $out) = run('ccbot-bloqueado', "User-agent: CCBot\nDisallow: /\nUser-agent: Meta-ExternalAgent\nDisallow: /\n");
+  check('30-nov · CCBot y Meta-ExternalAgent (solo entrenan) bloqueados -> PASA con aviso', $rc, $out, 0,
+        qr/VEREDICTO: PASA.*aviso.*CCBot/s);
+}
+
 # --- FICHERO QUE NO EXISTE ---------------------------------------------------
 {
   my $out = `"$^X" "$GATE" --file "$dir/no-existe-jamas.txt"`;
