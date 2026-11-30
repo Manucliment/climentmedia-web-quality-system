@@ -75,6 +75,10 @@ res() {
   # resultado: es basura, y no cuenta como OK ni como MAL util.
   if [ "${iw:-x}" != "true" ]; then estado="MAL"; motivo="coincide=$iw (ancho clampado o pagina no cargada)"
   elif [ "${v:-x}" != "$esp" ]; then estado="MAL"; motivo="esperaba $esp, obtuvo ${v:-SIN-VEREDICTO}"
+  # 30-nov-2026 · «!texto» pide que NO salga: un aviso no cambia el VEREDICTO, y su espejo
+  # solo se puede comprobar por su ausencia.
+  elif [ -n "$debe" ] && [ "${debe#!}" != "$debe" ]; then
+    if printf '%s' "$j" | grep -q -- "${debe#!}"; then estado="MAL"; motivo="sobra en el informe: «${debe#!}»"; fi
   elif [ -n "$debe" ] && ! printf '%s' "$j" | grep -q -- "$debe"; then
     estado="MAL"; motivo="falta en el informe: «$debe»"
   fi
@@ -108,6 +112,12 @@ res M4-pie      desborde-pie.html      FALLA  'flex-wrap:wrap'
 res M4-oculto   desborde-oculto.html   PASA   'M4 · hay contenido de'
 res M4-tabla    desborde-tabla.html    PASA
 res M4-palabra  desborde-palabra.html  FALLA  'overflow-wrap:anywhere'
+echo
+echo "=========== M5 · la letra PINTADA de un dibujo SVG (30-nov-2026, AVISO) ==========="
+# Un SVG con viewBox de 340 en una caja de 240: su letra de 14 y 12 px se pinta a 9,9 y 8,5,
+# por debajo del pie de 12 px de la pagina. Su espejo, el mismo dibujo a escala 1: ni un M5.
+res M5-chica     svg-letra-chica.html   PASA   'M5 · la letra de 2 texto(s) de un dibujo SVG'
+res M5-escala1   svg-letra-escala1.html PASA   '!M5 ·'
 echo
 echo "=========== M3 · cromo por encima del tercio (AVISO, no fallo) ==========="
 res M3-aviso     m3-aviso.html          PASA   'M3 · el cromo flotante cubre'

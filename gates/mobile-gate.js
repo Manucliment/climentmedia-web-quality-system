@@ -594,6 +594,48 @@ function convierte (el) {
     }
   }
 
+  // 🔴 30-nov-2026 · M5 · LA LETRA DE UN SVG SE PINTA CON LA ESCALA DE SU viewBox.
+  //    Tres dibujos con viewBox de 340 y width:100% declaraban letra de 12 y 14 px: a 320
+  //    se pintaba a 9,6 y 11,2 px, por debajo de la menor de la propia pagina (12). Todo
+  //    gate leia getComputedStyle (14px) y daba PASA. Aqui se mide lo PINTADO: el font-size
+  //    por la escala de getScreenCTM(). El suelo no es un numero inventado: es la letra
+  //    menor que la pagina escribe en HTML dentro de <main>. AVISO, no fallo: el estandar
+  //    no fija un minimo, y la pieza que lo pisa se ve en su hoja.
+  let letraSvg = null;
+  {
+    const propio = el => [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 1);
+    let menorHtml = null;
+    for (const el of main.querySelectorAll('*')) {
+      if (el.closest('svg') || !propio(el) || !visible(el)) continue;
+      const px = parseFloat(getComputedStyle(el).fontSize);
+      if (px > 0 && (menorHtml === null || px < menorHtml)) menorHtml = px;
+    }
+    const pintadas = [];
+    for (const t of main.querySelectorAll('svg text')) {
+      const txt = (t.textContent || '').trim().replace(/\s+/g, ' ');
+      const r = t.getBoundingClientRect();
+      if (txt.length < 2 || r.width < 1 || r.height < 1 || !t.getScreenCTM) continue;
+      const m = t.getScreenCTM(); if (!m) continue;
+      const escala = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
+      const css = parseFloat(getComputedStyle(t).fontSize);
+      if (!(css > 0) || !(escala > 0)) continue;
+      pintadas.push({ txt: txt.slice(0, 40), css, escala, px: css * escala });
+    }
+    if (pintadas.length) {
+      const menor = pintadas.reduce((a, b) => (b.px < a.px ? b : a));
+      letraSvg = { menorHtml, menorSvg: +menor.px.toFixed(1), textos: pintadas.length };
+      const chicas = menorHtml === null ? [] : pintadas.filter(p => p.px < menorHtml - 0.25);
+      if (chicas.length) {
+        const f = n => n.toFixed(1).replace('.', ',');
+        avisos.push(`M5 · la letra de ${chicas.length} texto(s) de un dibujo SVG se pinta mas pequena que la ` +
+          `menor de la pagina en HTML (${f(menorHtml)} px): ` +
+          chicas.sort((a, b) => a.px - b.px).slice(0, 4).map(p => `«${p.txt}» a ${f(p.px)} px (${f(p.css)} px x ` +
+          `${p.escala.toFixed(2).replace('.', ',')} del viewBox)`).join(' · ') +
+          `. Arreglo probable: el SVG a escala 1 (el viewBox del ancho en que se ve y un max-width igual) o el dibujo en HTML`);
+      }
+    }
+  }
+
   if (vw !== CFG.anchoPedido) {
     notas.push(`MEDIDO A ${vw} px cuando se pidieron ${CFG.anchoPedido}. Chrome clampa en ` +
       `Windows: una medida que no coincide con lo PEDIDO no es un resultado.`);
@@ -658,6 +700,8 @@ function convierte (el) {
                  (parseFloat(getComputedStyle(h1).lineHeight) || 1))) : null,
       h1altoPct: h1 ? +(h1.getBoundingClientRect().height / vh * 100).toFixed(1) : null,
       cuerpoPx: cuerpo,
+      // M5: la letra menor de <main> en HTML y la menor PINTADA de sus dibujos SVG (null sin <text>)
+      letraSvg,
       pantallasTotales: +(document.body.scrollHeight / vh).toFixed(1)
     },
     tapados
