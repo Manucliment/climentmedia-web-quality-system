@@ -343,6 +343,17 @@ regla NV1-nos-plant "$D/work/nos-plantilla.html" - '{"tipo":"nosotros","ruta":"/
 regla NV2-nos-prosa "$D/work/nos-prosa.html"     - '{"tipo":"nosotros","ruta":"/nosotros/"}' 'VARIEDAD ·' si
 
 echo
+echo "=========== FRONTERA 8-bis - un dibujo SVG no es una rejilla (2-dic-2026) ==="
+# Un indice con cuatro rejillas y un cierre de texto con su dibujo al lado: los 7
+# <text class="t"> del SVG contaban como unidades repetidas, el cierre salia
+# «rejilla» y el indice se quedaba en 2 primitivas (VARIEDAD). H1 vio FALLA con el
+# gate del 30-nov y PASA con el arreglo. H1b es su pareja que TIENE que fallar: el
+# mismo cierre con tres <figure> con dibujo sigue siendo una rejilla (FALLA con los
+# dos gates). Fixtures generados por mk-hub (propuesta del 2-dic).
+res H1-hub-dibujo  hub-cierre-dibujo.html  -  '{"tipo":"hub","ruta":"/es/guias/"}'  PASA
+res H1b-hub-figs   hub-cierre-figuras.html -  '{"tipo":"hub","ruta":"/es/guias/"}'  FALLA
+
+echo
 echo "=========== FRONTERA 9 - ANCHO-MIN: una banda de cifras no es una rejilla de tarjetas ==="
 # 27-sep-2026 (07-trampas §86). El suelo de 240px se midio sobre TARJETAS. Una
 # banda de datos (molde 06) tiene otra regla: su cifra entera en una linea.

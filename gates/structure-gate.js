@@ -328,6 +328,13 @@ function grupoRepetido (b) {
   const padres = new Set();
   b.els.forEach(e => { padres.add(e); e.querySelectorAll('*').forEach(x => padres.add(x)); });
   for (const p of padres) {
+    // 2-dic-2026 · UN DIBUJO NO ES UNA REJILLA. Los <text>, <rect> y <path> con clase de un SVG en linea se contaban
+    // como unidades repetidas: un cierre de texto con su dibujo al lado (7 <text class="t">) pasaba de par-alterno a
+    // rejilla, y un indice que ya tenia rejillas se quedaba en 2 primitivas (VARIEDAD). Dentro de un <svg> no hay
+    // componentes de maqueta: no se cuenta como padre de un grupo. El <figure> que lo lleva sigue contando (FRONTERA
+    // 8-bis: H1 pasa, H1b con tres figuras sigue siendo rejilla). Propuesto por el chat de la web que lo sufria; lo
+    // decide y aplica quien lleva el gate.
+    if (p.closest && p.closest('svg')) continue;
     const cuenta = {};
     for (const c of p.children) {
       if (IGNORA_GRUPO.test(c.tagName)) continue;
