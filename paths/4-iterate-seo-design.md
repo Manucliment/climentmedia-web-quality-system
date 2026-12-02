@@ -322,6 +322,7 @@ bash gates/deploy.sh DIR --upload
 | | |
 |---|---|
 | **`--candidate` is not optional** | without it you measure PRODUCTION while the receipt seals the repository tree: two different artefacts wearing one face |
+| **The dry run goes before review, not only before upload** | step 2 also measures the candidate in the server's browser (step 1-quater: layout, screens, mobile, menu), which `qa-master --candidate` does not. Run it before you hand the piece to a reviewer or ask for approval, and paste its summary with the request: a piece that passed review without it can still be stopped at the door (1-dec-2026: two reviewers PASS and a PASS receipt, and the door stopped the upload with 17 new FAIL) |
 | **The receipt expires in 12 hours** | and is valid only for the exact tree it measured. Touch a file and it is measured again |
 | **`NOT VERIFIED` is not a pass** | to ship with holes you sign them: `--anyway "the reason"`, which **gets written** into the history with the exact list of what was not measured |
 | **Losing words stops the upload** | step 2-ter compares each page's words with what production serves; if a page loses words the door stops before uploading and names them. To remove text on purpose you say so: `--loses-text "the reason"`, written into the history with the pages and how many words each. A page that loses words and that your change does not touch usually means another session uploaded after your base: fetch, and compare the last served tree in the history with your base's tree hash |
