@@ -6982,9 +6982,13 @@ sub snippet_js_plantilla {
     hijos.forEach(e => { const t = Math.round(e.getBoundingClientRect().top + scrollY);
                          (filas[t] = filas[t] || []).push(e); });
     const claves = Object.keys(filas);
-    const cols = Math.max(...claves.map(k => filas[k].length));
+    // 4-dec-2026: a cell with grid-column: span N fills N tracks. Counting children, a full last row
+    // with one span-2 cell read as a hole (10 logos + a «+13 more» cell spanning two = 6 + 6 tracks).
+    const pista = e => { const m = /span\s+(\d+)/.exec(getComputedStyle(e).gridColumnStart + " " + getComputedStyle(e).gridColumnEnd); return m ? +m[1] : 1; };
+    const ancho = k => filas[k].reduce((n, e) => n + pista(e), 0);
+    const cols = Math.max(...claves.map(ancho));
     if (cols >= 2 && claves.length >= 2) {
-      const ultima = filas[claves[claves.length-1]].length;
+      const ultima = ancho(claves[claves.length-1]);
       if (ultima < cols) cojas++;
     }
     // «rejilla con 1 elemento»: una rejilla DE COLUMNAS (grid con >=2 pistas, flex en fila o

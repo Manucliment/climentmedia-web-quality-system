@@ -966,6 +966,7 @@ texto  "el snippet lleva dentro la regla de la puerta"    SI "tramoSinParada" pe
 #    fixtures-g6/ (seis cajas: 3 cuentan; con el snippet de antes, 6), ver su POR-QUE.txt.
 texto  "EST-07 · una rejilla de 1 tiene que ser de columnas" SI "if (deColumnas && cols === 1 && hijos.length === 1" perl $QA --snippet
 texto  "...y lo mira por el display, no por la clase"      SI "/grid/.test(cs.display) ? cs.gridTemplateColumns" perl $QA --snippet
+texto  "EST-07 · una celda span 2 cuenta dos pistas (fixtures-g6/span-dos.cjs)" SI 'getComputedStyle(e).gridColumnStart + " " + getComputedStyle(e).gridColumnEnd' perl $QA --snippet
 espera "hover sin fondo declarado: no se acusa"           NOVERIF A11Y-03b perl $QA http://site-a.example/ --solo a11y --cache "$CACHE"
 
 echo
