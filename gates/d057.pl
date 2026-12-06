@@ -467,13 +467,16 @@ sub d57_ga4_en_arbol {
 my (@lin, %res);
 my @pendientes;   # los que necesitan produccion y fila
 for my $h (@H) {
-    next if $h->{estado} eq 'NV' && $NVC{$h->{id}};
+    # 6-dic-2026 · MED-13 con SIN_GA4_NI_ADS se mira ANTES de saltar los NV por candidato: desde P-20261203-4, una pieza que
+    #    pone una etiqueta deja MED-13 en NV-POR-CANDIDATO, y saltandolo aqui una web que declara no medir subia con GA4
+    #    en el arbol sin que nadie lo dijera (lo vio el banco: «D-057 · lo declara y lleva GA4: PARA» salio exit 0).
     if ($h->{id} eq 'MED-13' && $o{ga4} ne '') {
         my $hay = d57_ga4_en_arbol();
         if ($hay eq '') { $h->{r} = 'NO-APLICA'; $h->{por} = "la web no lleva GA4 ni Ads por decision: $o{ga4}"; }
         else { $h->{r} = 'PARA'; $h->{por} = "deploy.conf dice SIN_GA4_NI_ADS y el arbol lleva $hay"; }
         next;
     }
+    next if $h->{estado} eq 'NV' && $NVC{$h->{id}};
     if ($h->{fuera} ne '' || $h->{lente} eq 'MEDICION') {
         my $m = $h->{fuera} || 'medicion';
         $h->{r}   = $h->{estado} eq 'FALLO' ? 'PARA' : 'SIGUE';

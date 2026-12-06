@@ -470,6 +470,28 @@ espera "MED-15 · contenedor sin JSON: aviso, no pasa"   AVISO MED-15 \
        perl $QA https://climentmedia.com --repo fixtures-lenses/med15-tel --contenedor fixtures-lenses/contenedor-solo-google.js $_M15
 
 echo
+echo "== MED-13 · LA PIEZA QUE PONE LA MEDICION SE MIDE DESPUES DE SUBIR · 6-dic-2026 (P-20261203-4)"
+# MED-13 pide una conversion que ya haya llegado, y una pieza que pone el GTM no la puede traer: la puerta no la dejaba
+# subir (una landing de invierno, t-20261202-pg7m4x). Con el id en el arbol y no en produccion, MED-13 es la pregunta de
+# DESPUES (NV-POR-CANDIDATO: no pide --aun-asi). Produccion la hace un directorio (QA_PRODUCCION_DIR). Visto en ROJO con el
+# gate de antes: con produccion sin el id, MED-13 salia el de siempre y la linea «pone la medicion» no salia.
+_M13="--contenedor fixtures-lenses/contenedor-solo-google.js --candidato --una-sola --solo medicion --sin-recibo"
+texto  "MED-13 · el arbol pone un GTM que produccion no sirve" SI "MED-13    la pieza pone la medicion que MED-13 mide (/index.html: GTM-ABC1234, no servida en produccion)" \
+       env QA_PRODUCCION_DIR=fixtures-lenses/med13-produccion-sin perl $QA https://climentmedia.com --repo fixtures-lenses/med-bueno $_M13
+texto  "MED-13 · y dice antes de cuando se firma"            SI "y firmarlo en _deploy/measured.conf antes del" \
+       env QA_PRODUCCION_DIR=fixtures-lenses/med13-produccion-sin perl $QA https://climentmedia.com --repo fixtures-lenses/med-bueno $_M13
+# La cara contraria: en cuanto produccion sirve el id, MED-13 vuelve a ser lo de siempre (no se salta dos veces).
+texto  "MED-13 · produccion ya lo sirve: lo de siempre"      NO "la pieza pone la medicion" \
+       env QA_PRODUCCION_DIR=fixtures-lenses/med13-produccion-con perl $QA https://climentmedia.com --repo fixtures-lenses/med-bueno $_M13
+espera "MED-13 · produccion ya lo sirve: sigue NO VERIF"     NOVERIF MED-13 \
+       env QA_PRODUCCION_DIR=fixtures-lenses/med13-produccion-con perl $QA https://climentmedia.com --repo fixtures-lenses/med-bueno $_M13
+# 🔴 EL AGUJERO QUE NO SE PUEDE ABRIR: una pagina NUEVA (404 arriba) con el GTM que produccion ya sirve en otra no pone la
+#    medicion. Si contara, MED-13 se saltaria en cada subida que anade una pagina. Visto en rojo con la primera version
+#    (comparaba fichero a fichero): esta salia «la pieza pone la medicion».
+texto  "MED-13 · pagina nueva con el GTM de siempre: no salta" NO "la pieza pone la medicion" \
+       env QA_PRODUCCION_DIR=fixtures-lenses/med13-produccion-con perl $QA https://climentmedia.com --repo fixtures-lenses/med13-pagina-nueva $_M13
+
+echo
 echo "== MEDICION DE LA CASA · EL CONTENEDOR VIVE EN UN consent.js PROPIO · 26-sep-2026"
 # 🔴 26-sep-2026 · LA LENTE BUSCABA EL CONTENEDOR SOLO EN EL HTML. Nuestras webs
 #    cargan un consent.js propio que declara el Consent Mode v2 en `denied` e

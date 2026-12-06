@@ -3746,6 +3746,81 @@ sub arbol_con_ads {        # -> '' (ninguna), «/ruta: lo que lleva», o undef s
     return $hay;
 }
 
+# ── LA PIEZA QUE PONE LA MEDICION · 3-dic-2026 · P-20261203-4 ────────────────
+#  MED-13 pide que UNA conversion haya llegado. Cuando la pieza que se sube es
+#  la que pone la etiqueta (el GTM, el AW- o el G- de una landing), esa
+#  conversion no puede existir antes de subirla: el gate pedia lo que la propia
+#  pieza iba a crear, y la puerta no la dejaba pasar. Caso: una landing de
+#  invierno con `GTM_ID = ''` en produccion y el id en el arbol, un «bloquea»
+#  que vencio sin servir (t-20261202-pg7m4x). Ahora, en modo candidato, se
+#  comparan los ids de medicion de cada fichero del arbol con el MISMO fichero
+#  servido en produccion. Si el arbol trae uno que produccion no sirve, MED-13
+#  es la pregunta de DESPUES (nv_cand): no para la subida, sale en el recibo y
+#  se mide y firma despues de subir, con fecha. En cuanto produccion lo sirve,
+#  MED-13 vuelve a ser lo de siempre: no hay forma de saltarselo dos veces.
+#  Produccion se pide DIRECTAMENTE (no por `fetch`, que en candidato va al
+#  servidor local). QA_PRODUCCION_DIR, solo para la bateria: un directorio que
+#  hace de produccion (fichero que falta = 404).
+sub trae_produccion {      # <ruta> -> (codigo, cuerpo); codigo 0 si no se pudo pedir
+    my ($rel) = @_;
+    if (defined $ENV{QA_PRODUCCION_DIR} && $ENV{QA_PRODUCCION_DIR} ne '') {
+        my $f = "$ENV{QA_PRODUCCION_DIR}$rel";
+        return (404, '') unless -f $f;
+        open(my $fh, '<', $f) or return (0, '');
+        local $/; my $t = <$fh> // ''; close $fh;
+        return (200, $t);
+    }
+    (my $u = $rel) =~ s{/index\.html?$}{/}i;
+    my @cmd = ('curl', '-sSL', '--max-time', '20', '-A', $UA, '-w', "\n%{http_code}", "$ROOT$u");
+    my $out = '';
+    if (open my $ph, '-|', @cmd) { local $/; $out = <$ph> // ''; close $ph }
+    return (0, '') unless $out =~ s/\n(\d{3})\z//;
+    return ($1 + 0, $out);
+}
+sub medicion_que_pone_la_pieza {   # -> '' (ninguna), «/ruta: ID, …», o undef si no se puede medir
+    return undef unless $CAND_ON && !$opt{'sin-red'} && defined $opt{repo} && $opt{repo} ne '' && -d $opt{repo};
+    my %ids;               # ruta -> [ids]
+    no warnings 'once';
+    require File::Find;
+    File::Find::find({ no_chdir => 1, wanted => sub {
+        my $p = $File::Find::name;
+        if (-d $p) {
+            my $b = (split m{[\\/]}, $p)[-1];
+            $File::Find::prune = 1 if $p ne $opt{repo} && $b =~ /^(?:[._]|node_modules$|vendor$)/;
+            return;
+        }
+        return unless $p =~ /\.(?:html?|php|js)$/i;
+        open(my $fh, '<', $p) or return;
+        local $/; my $t = <$fh> // ''; close $fh;
+        $t =~ s{/\*.*?\*/}{ }gs;
+        $t =~ s{<!--.*?-->}{ }gs;
+        my %v; $v{$1} = 1 while $t =~ /\b(GTM-[A-Z0-9]{5,9}|AW-\d{6,}|G-[A-Z0-9]{8,12})\b/g;
+        delete $v{$_} for grep { /^(?:GTM|G)-X+$/ } keys %v;    # los de ejemplo
+        return unless %v;
+        (my $rel = substr($p, length $opt{repo})) =~ s{\\}{/}g;
+        $rel =~ s{^/*}{/};
+        $ids{$rel} = [sort keys %v];
+    }}, $opt{repo});
+    # Un id es NUEVO solo si produccion no lo sirve en NINGUNO de los ficheros mirados: una pagina nueva (404 arriba) con el
+    # GTM de siempre no pone la medicion, y si contara, MED-13 se saltaria en cada subida que anade una pagina.
+    my (%servido, %del);
+    my $n = 0;
+    for my $rel (sort keys %ids) {
+        last if ++$n > 40;
+        my ($code, $body) = trae_produccion($rel);
+        return undef unless $code == 200 || $code == 404 || $code == 410;   # sin respuesta no es «no lo sirve»
+        $del{$rel} = 1;
+        next unless $code == 200;
+        for my $id (@{$ids{$rel}}) { $servido{$id} = 1 if index($body, $id) >= 0 }
+    }
+    my @nuevas;
+    for my $rel (sort keys %del) {
+        my @faltan = grep { !$servido{$_} } @{$ids{$rel}};
+        push @nuevas, "$rel: " . join(', ', @faltan) if @faltan;
+    }
+    return join(' · ', @nuevas);
+}
+
 # ── EL FORMULARIO QUE CREA EL JS · 5-nov-2026 ────────────────────────────────
 #  Una tienda nuestra monta su formulario de leads dentro de su configurador
 #  (`<form class="...">` en una cadena de su JS, que la pagina inserta al elegir
@@ -5995,7 +6070,19 @@ sub lente_medicion {
     #    de valer sola y MED-13 vuelve a pedir la conversion en Ads (ver lee_medidos).
     my $sin_ads = conf_de_subida('SIN_ADS', 'NO_ADS');
     my $ads = (defined $sin_ads && $sin_ads ne '') ? arbol_con_ads() : undef;
-    if (defined $ads && $ads ne '') {
+    # P-20261203-4 · la pieza que pone la etiqueta no puede traer ya su conversion: se mide despues de subir.
+    my $pone = medicion_que_pone_la_pieza();
+    if (defined $pone && $pone ne '' && !(defined $ads && $ads ne '')) {
+        my @t = localtime(time + 14 * 86400);
+        my $antes = sprintf('%04d-%02d-%02d', $t[5] + 1900, $t[4] + 1, $t[3]);
+        nv_cand(lente=>'MEDICION', id=>'MED-13', titulo=>'que UNA conversion haya LLEGADO (la pieza pone la medicion: se mide despues de subir)',
+                # Sin `dato` a proposito: una firma de measured.conf se ata al DATO, y este solo vive hasta subir.
+                donde=>$pone, ev=>[$pone],
+                umbral=>(defined $ads ? 'el evento del lead llega a GA4 como evento clave (SIN_ADS)' : '>=1 conversion registrada en la interfaz de Ads en los 7 dias despues de subir'),
+                proc=>'P-20261203-4 · el gate pedia lo que la propia pieza va a crear (t-20261202-pg7m4x). Es condicion del aprobado, medida despues de subir',
+                hacer=>"subir; medir MED-13 en produccion y firmarlo en _deploy/measured.conf antes del $antes. Si no llega nada, es un FALLO medido y va a su fila de 14 dias",
+                motivo=>"la pieza pone la medicion que MED-13 mide ($pone, no servida en produccion): se mide despues de subir y se firma en measured.conf antes del $antes");
+    } elsif (defined $ads && $ads ne '') {
         fallo(lente=>'MEDICION', id=>'MED-13', titulo=>'deploy.conf dice SIN_ADS y el arbol lleva una etiqueta de Ads',
               donde=>$ads, ev=>[$ads], dato=>"SIN_ADS: $sin_ads · $ads",
               umbral=>'SIN_ADS solo vale en un arbol sin AW-, googleadservices.com ni googleads.g.doubleclick.net',

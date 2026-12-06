@@ -12,7 +12,8 @@
 #    A11Y-13  real keyboard and a real screen reader
 #    A11Y-14  text over a photo (a CSS gradient is measured by structure-gate since 2026-11-06)
 #    MED-13   that ONE conversion actually REACHED the ads platform / analytics (a site
-#             with no campaign declares SIN_ADS in deploy.conf and measures it in GA4)
+#             with no campaign declares SIN_ADS in deploy.conf and measures it in GA4; an upload
+#             that installs the tag itself is measured AFTER it, by the date the gate prints)
 #    MED-14   what happens when the visitor presses REJECT
 #    EST-08   the link graph (another gate measures it, in its own run)
 #    EST-12f  the authorship anchor compared against your OTHER sites

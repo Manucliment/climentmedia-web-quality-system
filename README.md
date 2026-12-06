@@ -146,8 +146,8 @@ Two numbers, both published because both can go down:
 
 | Number | Today | What it means |
 |---|---|---|
-| Test cases green | **1215 cases green · 0 red** on `--fast`, **2194 cases green** on a full run | If it drops, the instrument broke — and the instrument is what decides whether a defect is a defect. Both figures are for a clean install; a machine that has deployed reads two more, and one with a measurement host configured runs eight more banks |
-| Checks **with a fixture** | **157 of 163 (96%)** | No check ships without a test. It only goes up by writing tests, and **it cannot be flattered by measuring less** |
+| Test cases green | **1215 cases green · 0 red** on `--fast`, **2281 cases green** on a full run | If it drops, the instrument broke — and the instrument is what decides whether a defect is a defect. Both figures are for a clean install; a machine that has deployed reads two more, and one with a measurement host configured runs eight more banks |
+| Checks **with a fixture** | **158 of 164 (96%)** | No check ships without a test. It only goes up by writing tests, and **it cannot be flattered by measuring less** |
 
 > **And the second number states its own scope, which is the honest half of it.** That 96% is
 > measured over **5 programs out of 48**. The coverage tool prints the 43 it does not measure,
