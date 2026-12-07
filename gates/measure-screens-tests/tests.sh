@@ -181,6 +181,10 @@ espera f28-boton-entre-tramos.html     PASA  ""                      "un enlace-
 espera f29-boton-en-parrafo.html       FALLA "SIN UNA PARADA"        "dentro de un parrafo, no"
 espera f30-fotos-lazy-en-contenedor.html PASA ""                     "Horizon: las fotos lazy cargan"
 espera f31-alto-en-contenedor.html     FALLA "pantallas de scroll"   "Horizon: el alto es el del contenedor"
+# 7-dic-2026 · un constructor de paginas mete las secciones cuatro envoltorios abajo. f34 FALLA con el gate de antes
+#   (bajaba un nivel: el bloque era el contenedor entero); f35 cae antes y despues.
+espera f34-secciones-en-envoltorios-anidados.html PASA ""           "secciones bajo cuatro envoltorios"
+espera f35-envoltorios-anidados-con-seccion-gigante.html FALLA "limite del contenedor" "y la gigante no se esconde"
 echo
 # 🔴 Se CUENTAN antes de medir. Con la carpeta equivocada, el patron no casaba,
 #    `sh` dejaba el literal `[0-9]*.html` y el bucle media UN caso inexistente --

@@ -185,9 +185,14 @@
     // secciones directas, no estar solo: se baja un nivel en CADA hijo asi. Una
     // <section> sola llena de tarjetas sigue siendo un bloque (f4, f20, f22).
     const esEnvoltorio = c => !esSeccion(c) && [...c.children].filter(esSeccion).length >= 2;
-    const hijosReales = [...main.children].flatMap(c => esEnvoltorio(c) ? [...c.children] : [c]).flatMap(c =>
-      (!c.hasAttribute('data-sec') && c.querySelectorAll('[data-sec]').length >= 2)
-        ? [...c.children] : [c]);
+    // 🔴 7-dic-2026 · Y CUATRO ENVOLTORIOS ABAJO. La regla del 19-ago encontraba las [data-sec] a cualquier profundidad
+    // (querySelectorAll) pero bajaba UN nivel. Un constructor de paginas (Elementor) mete el texto de un articulo en
+    // contenedor > interior > widget > cuerpo, y con las secciones marcadas en el cuerpo el bloque seguia siendo el
+    // contenedor entero (7 pantallas en una tienda de cliente, 7-dic). Se baja por cada envoltorio que las contiene hasta
+    // llegar a ellas; un hijo sin [data-sec] dentro sigue siendo un bloque, y una [data-sec] gigante sigue cayendo (f35).
+    const abrir = c => (!c.hasAttribute('data-sec') && c.querySelectorAll('[data-sec]').length >= 2)
+      ? [...c.children].flatMap(abrir) : [c];
+    const hijosReales = [...main.children].flatMap(c => esEnvoltorio(c) ? [...c.children] : [c]).flatMap(abrir);
     const bloques = hijosReales
     .map((s, i) => {
       const px = Math.round(s.getBoundingClientRect().height);

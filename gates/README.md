@@ -31,7 +31,7 @@ bash gates/run-all.sh --fast
 ```
 
 `--fast` skips the eighteen slow batteries: the ones that need a browser, a host, or the network, plus the WordPress write door's, which drives a fake host through every case. On a clean
-install the fast run is **1215 cases green, 0 red**, with the deploy-history bank reporting
+install the fast run is **1225 cases green, 0 red**, with the deploy-history bank reporting
 `NOT MEASURED` because a fresh install has never deployed anything.
 
 **The full run is a different number, and the file now says which run it came from.** On
@@ -76,7 +76,7 @@ Store shortcut on Windows does not count). (`qa-master` left that list on 2026-0
 **That number is a promise about a clean install, and the gate now knows it.** Once this
 machine has deployed once, the deploy-history bank stops saying `NOT MEASURED` and starts
 passing, so the total goes up: on the machine these numbers were taken from the fast run reads
-1217, not 1215, because that machine has deployed. `run-all.sh`
+1227, not 1225, because that machine has deployed. `run-all.sh`
 therefore records two figures, `verde` and `verde-instalacion-limpia`, and the
 documentation gate accepts either.
 
@@ -98,7 +98,7 @@ came from, because the two runs do not print the same total:
 
 ```
 $ bash gates/run-all.sh --fast
-  1215 casos en verde · 0 en rojo
+  1225 casos en verde · 0 en rojo
   NO MEDIDOS: historial
 ```
 

@@ -1,0 +1,13 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>f34</title>
+<!-- 7-dic-2026 · Un constructor de paginas (Elementor) mete el articulo en CUATRO envoltorios: maqueta > contenedor > interior > widget > cuerpo. Las secciones [data-sec] estan en el cuerpo. La regla del 19-ago veia que la maqueta contenia 2 o mas [data-sec] pero bajaba UN nivel: los bloques eran el contenedor (3,6 pantallas) y la FAQ, y caia por «limite del contenedor» con cinco secciones de 0,7 pantallas. Ahora se baja hasta las secciones. Con el gate anterior FALLA. -->
+<style>body{margin:0;font:16px/1.6 system-ui}section{padding:16px}.u{border:1px solid #ccc;padding:12px;margin:0 0 16px}.btn{display:inline-block;padding:12px 20px;background:#123;color:#fff;text-decoration:none}</style>
+</head><body><main><header><h1>Un articulo de ejemplo</h1><p><a class="btn" href="/a-medida/">Hacerlo a medida</a></p></header>
+<div class="maqueta"><div class="contenedor"><div class="interior"><div class="widget"><div class="widget-cuerpo">
+<section data-sec="parte-1"><h2>Parte 1</h2><p>Un parrafo corto que explica la parte 1 con un par de ideas.</p><div style="height:380px;background:#eee"></div><p>Otro parrafo de cierre para la parte 1.</p><p><a class="btn" href="/a-medida/">Hacerlo a medida</a></p></section>
+<section data-sec="parte-2"><h2>Parte 2</h2><p>Un parrafo corto que explica la parte 2 con un par de ideas.</p><div style="height:380px;background:#eee"></div><p>Otro parrafo de cierre para la parte 2.</p><p><a class="btn" href="/a-medida/">Hacerlo a medida</a></p></section>
+<section data-sec="parte-3"><h2>Parte 3</h2><p>Un parrafo corto que explica la parte 3 con un par de ideas.</p><div style="height:380px;background:#eee"></div><p>Otro parrafo de cierre para la parte 3.</p><p><a class="btn" href="/a-medida/">Hacerlo a medida</a></p></section>
+<section data-sec="parte-4"><h2>Parte 4</h2><p>Un parrafo corto que explica la parte 4 con un par de ideas.</p><div style="height:380px;background:#eee"></div><p>Otro parrafo de cierre para la parte 4.</p><p><a class="btn" href="/a-medida/">Hacerlo a medida</a></p></section>
+<section data-sec="parte-5"><h2>Parte 5</h2><p>Un parrafo corto que explica la parte 5 con un par de ideas.</p><div style="height:380px;background:#eee"></div><p>Otro parrafo de cierre para la parte 5.</p><p><a class="btn" href="/a-medida/">Hacerlo a medida</a></p></section>
+</div></div></div></div><div class="contenedor-faq"><h3>Plazo</h3><p>Una semana.</p><h3>Envio</h3><p>Incluido.</p></div></div>
+</main></body></html>
