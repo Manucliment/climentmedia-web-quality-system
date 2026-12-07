@@ -7048,10 +7048,15 @@ sub snippet_js_plantilla {
   out.buttons_visibles = [...main.querySelectorAll('button:not([disabled])')]
       .filter(e => e.getBoundingClientRect().height > 0 && e.innerText.trim()).length;
 
+  // 7-dic-2026 · the CTAs are counted inside <main>, so the last stretch closes where <main>
+  // ends, not at doc.scrollHeight: the footer sits outside <main> and is the same on every page.
+  // Closing at scrollHeight put 1,23 screens of footer into «stretch without CTA» and read 2,91
+  // on four articles whose real last stretch was 1,82-2,52 (one shop, measured on the server).
+  const fin = main === document.body ? doc.scrollHeight : main.getBoundingClientRect().bottom + scrollY;
   const tops = cta.map(e => e.getBoundingClientRect().top + scrollY).sort((a,b) => a-b);
-  let gap = tops.length ? tops[0] : doc.scrollHeight, prev = tops[0] || 0;
+  let gap = tops.length ? tops[0] : fin, prev = tops[0] || 0;
   for (const t of tops) { gap = Math.max(gap, t - prev); prev = t; }
-  gap = Math.max(gap, doc.scrollHeight - prev);
+  gap = Math.max(gap, fin - prev);
   out.max_gap_screens = +(gap / vh).toFixed(2);
 
   // pagina-prosa: hijos directos de <main> que son <p> sueltos

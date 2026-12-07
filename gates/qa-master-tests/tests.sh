@@ -945,6 +945,8 @@ texto  "...y el FALLO dice su limite, no el 6"            SI "pagina: 11.2 panta
 espera "DOM de un snippet viejo: sin limite, sigue el 6"  FALLO EST-06  perl $QA http://site-c.example/ --solo estructura --dom dom-portada-snippet-viejo.json --cache "$CACHE"
 texto  "...y pide recapturar"                             SI "sin el limite de measure-screens.js" perl $QA http://site-c.example/ --solo estructura --dom dom-portada-snippet-viejo.json --cache "$CACHE"
 texto  "el snippet copia el limite de measure-screens.js"  SI "out.limite_pantallas = ms.resumen.limitePantallas" perl $QA --snippet
+texto  "EST-06: el ultimo tramo cierra donde acaba <main>"  SI "gap = Math.max(gap, fin - prev)" perl $QA --snippet
+texto  "...y no en doc.scrollHeight (el pie no es tramo)"  NO "gap = Math.max(gap, doc.scrollHeight - prev)" perl $QA --snippet
 espera "tactil 44x44: es AAA, nunca FALLO"                AVISO A11Y-12 perl $QA http://site-d.example/ --solo a11y --cache "$CACHE"
 espera "sin hoja de tokens: NO medido != aprobado (X12)"  NOVERIF A11Y-03 perl $QA http://site-d.example/ --solo a11y --css /no/existe.css --cache "$CACHE"
 espera "ancho clampado: la medida se tira entera (PC15)"  NOVERIF EST-05  perl $QA http://site-c.example/ --solo estructura --dom dom-unmeasured.json --cache "$CACHE"

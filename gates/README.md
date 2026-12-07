@@ -35,7 +35,7 @@ install the fast run is **1225 cases green, 0 red**, with the deploy-history ban
 `NOT MEASURED` because a fresh install has never deployed anything.
 
 **The full run is a different number, and the file now says which run it came from.** On
-a clean install it reads **2281 cases green, 0 red**, with **twelve** banks reported as
+a clean install it reads **2283 cases green, 0 red**, with **twelve** banks reported as
 `NOT MEASURED`: the ten that measure on a Linux host (`measure-screens`, `mobile-gate`,
 `mobile-menu-gate`, `marca-gate`, `botones-gate`, `visible-gate`, `huellas-gate`, `form-handler`, `banner-probe`, `consent-count`), the one that needs a client repository this public repository does not
 ship (`compliance`), plus `extract-wordpress`, which needs a real `python3` (the Microsoft
@@ -46,7 +46,7 @@ Store shortcut on Windows does not count). (`qa-master` left that list on 2026-0
 > banks read the host from `gates/config/nav-host.local.conf` (copy the `.example`; it is
 > gitignored, because a machine name has no place in a public repository). Where it
 > exists they run, so on the machine these figures were taken from the full total is
-> **2688**: 2281 plus 405 host cases plus the 2 of the deploy-history bank. `run-all.sh`
+> **2690**: 2283 plus 405 host cases plus the 2 of the deploy-history bank. `run-all.sh`
 > counts all eleven banks (the ten, plus deploy history) as *machine-dependent*, and the documentation gate accepts either
 > figure.
 >
@@ -104,7 +104,7 @@ $ bash gates/run-all.sh --fast
 
 ```
 $ bash gates/run-all.sh
-  2281 casos en verde · 0 en rojo
+  2283 casos en verde · 0 en rojo
   NO MEDIDOS: medir-pantallas gate-movil gate-menu gate-marca gate-botones gate-visible gate-huellas conformidad historial form-handler banner-cookies contador-consentimiento
 ```
 
@@ -782,6 +782,13 @@ without blocking. Why the order changed is trap §89.
   (`NV-POR-CANDIDATO`: no `--anyway` needed), printed with the date by which it must be measured
   and signed in `measured.conf`. A new page carrying the site's existing tag does not count, and
   once production serves the id MED-13 is back to normal. Production unreachable: no change.
+- **The last stretch without a CTA ends where `<main>` ends (`qa-master.pl`, EST-06, 7-dic).**
+  The snippet counts CTAs inside `<main>` but closed the last stretch at `doc.scrollHeight`, so
+  the footer, outside `<main>` and the same on every page, was read as a stretch without a CTA.
+  On four articles of one shop it gave 2.91 screens on all four, 1.23 of them footer. Closing at
+  the bottom of `<main>` (the body when there is no `<main>`), the same four read 1.82, 2.08,
+  2.30 and 2.52 in the server's Chrome at 390 (`innerWidth` 390): the article whose body really
+  has a 2.52-screen hole still FAILS, so the rule is sharper, not off.
 - **The cookie banner is measured before the upload (`banner-probe.js`, step 1-quater).** It
   only measured what was online, so a change that lost the way to reopen the banner was seen
   after the upload. It now runs on the candidate's home page at 1298 and 390, served by the same
@@ -1054,7 +1061,7 @@ excluded.
   repository, or a live site — runs against a **synthetic site** in
   `qa-master-tests/fixtures-sites/` (and `fixtures-repos/`), served as production by
   `fake-production.pl`. Its README says how to add one. On a clean clone the bank runs
-  **715 cases** and exits **0**. A case that names a host with no fixture is still reported
+  **717 cases** and exits **0**. A case that names a host with no fixture is still reported
   `NOT MEASURED` by name, and the bank then exits 3; a measured case that fails exits **1**,
   never 3 — a real defect must not come out dressed as a declared gap.
   How it got here: until 2026-09-01 it bailed on line 98 with `OK 0 · MAL 0`; until
