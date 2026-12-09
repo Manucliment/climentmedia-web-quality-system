@@ -53,7 +53,11 @@ in the page standard and are not repeated here. What is added for a site **alrea
 published**, which is where it gets decided before it becomes expensive:
 
 - **Cannibalisation.** If another page on the site answers the same question, resolve it
-  **now**: merge, redirect, or differentiate the H1 and the opening capsule.
+  **now**: merge, redirect, or give each search its own page (one family of searches, one
+  owner page). Check it with `gates/cannibalization.pl --keyword "<search>"` before the page
+  is built, not after. Rewriting the H1 or the opening of a page whose text its owner already
+  approved (a design review, a client) is **not** a fix you make on your own: it goes to that
+  owner as a written proposal, with the search, its position and the exact wording.
   *Later it is no longer an architecture decision, it is a migration with 51 redirects.*
 - **Is it a child of a hub that does not yet have four children?** With three or fewer, it
   lives inside the parent with anchors. A hub opens with four children **written**.

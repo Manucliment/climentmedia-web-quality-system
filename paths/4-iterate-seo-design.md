@@ -224,7 +224,7 @@ ever overflows. There the structure gate rules, with its prose-page answer. **Bo
 | title ↔ h1 ↔ description saying the same thing | no | `qa-master.pl --only seo` · `SEO-05`/`SEO-05b`, **AVISO: they do not block, so they have to be read** |
 | Adding `og:image` + `og:image:alt` | no | `--only seo,performance` (the image is new weight) |
 | JSON-LD / schema | no | `qa-master.pl --only seo`, and `page-type-gate.pl <URL> --tipo <type>` (with `--sondear` if it touches the `SearchAction`) |
-| Rewriting a paragraph, changing a heading's text | no | `--only seo` |
+| Rewriting a paragraph, changing a heading's text | no | `--only seo` · **not to fit a keyword:** a new search gets a new page. If the text was approved by its owner (design review, client), what it still needs to rank (title, a heading, the answering paragraph, schema, internal links) goes to that owner as a **proposal**, never straight into the copy |
 | **Adding a section** (FAQ, capsule, comparison table) | **yes** | `measure-screens.js` + `structure-gate.js` (verdict **and** prose-page), **at 1440 and 390** |
 | **Adding a table** | **yes** | the above + horizontal overflow at 390 |
 | Internal links / changing a hub | **yes, the LINKING one** | `crawl-links.pl` + `linking-gate.pl` EXIT 0 |
