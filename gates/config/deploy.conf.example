@@ -139,6 +139,23 @@ FORM_URLS="/contact/"
 # through `bash -c`, which eats backslashes, and the door says so when it happens.
 # AFTER_UPLOAD="node /path/to/your-tools/urls-dropped.mjs --site your-domain.tld"
 
+# A site whose uploads a person approves by hand declares where that approval is
+# written. With --upload the door does not start without it, and the dry run says
+# so as something that would stop the upload. The file is written BEFORE the door
+# runs, with the approver's words in «» (literal, not a paraphrase) and the
+# approved commit; if a file of the deployable tree changed after that commit
+# (committed or not), it stops: what goes up is what was approved.
+#   PALABRAS: «yes, upload the pricing page tonight»
+#   COMMIT: 1a2b3c4d5
+# The door reads APPROVAL_FILE or APROBADO_FICHERO (a path relative to the repo).
+# APPROVAL_FILE=_deploy/approval.md
+#
+# Every --upload also needs a COMPLETE dry run (`deploy.sh REPO`, without --upload)
+# of the same tree (its ARBOL-HASH), younger than --hours: the dry run notes it in
+# ~/.qa-receipts/ensayos/ when it reaches the upload step with the tree unchanged.
+# The dry run ends with a summary; with any NOT MEASURED step, or cut short, it
+# says the list of what would stop is NOT closed.
+
 # Skip the browser step entirely, with a reason. It still gets recorded: a
 # declared hole is still a hole. Useful when the site is not reachable from the
 # measuring host.

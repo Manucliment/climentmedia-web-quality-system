@@ -107,6 +107,7 @@
 set -u
 
 REF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SELF="$REF/$(basename "${BASH_SOURCE[0]}")"; ARGS_ORIG=("$@")   # el ensayo se relanza con la misma orden (L1, L2)
 REPO=""; SUBIR=0; SOLO_SERVIDO=0; AUN_ASI=""; PIERDE_TEXTO=""; HORAS=12; VER_SUBIDA=0; SIN_COMMIT=""; OTRA_VEZ=""; PARAR=""; RETIRAR=0
 
 while [ $# -gt 0 ]; do
@@ -149,6 +150,150 @@ REPO="$(cd "$REPO" && pwd)"
 CONF="$REPO/_deploy/deploy.conf"
 linea() { printf '%s\n' "------------------------------------------------------------------------------"; }
 
+# >>> ensayo-y-aprobado (marca del banco deploy-tests: no la muevas sin moverlo)
+# ── EL ENSAYO ENTERO, SU RESUMEN Y EL APROBADO (13-dic-2026) ───────────────────
+#    Tres lecciones de una subida de una web de la casa (7-dic), cada una con su caso:
+#    L1 · Un ensayo que se corta, o que deja pasos NO MEDIDO, no es una lista cerrada.
+#         Ese dia se dijo «solo frena el reproductor» y salieron tres paginas mas. El
+#         ensayo acaba ahora con un resumen que cuenta lo que pararia y lo NO MEDIDO,
+#         paso a paso; con un NO MEDIDO o cortado, dice en voz alta que la lista NO
+#         esta cerrada, y nunca «solo queda».
+#    L2 · La puerta con --subir paro tres veces en pasos distintos, ~50 min cada una:
+#         cada parada era algo que un ensayo entero habria dicho de una vez. --subir
+#         exige ahora un ensayo ENTERO (llego hasta la subida) del MISMO arbol (su
+#         ARBOL-HASH) y de menos de --horas, como exige el recibo. Lo apunta el ensayo
+#         en ~/.qa-receipts/ensayos/<sitio>.txt (o QA_RECIBOS_DIR).
+#    L3 · Una web que lo declare (APROBADO_FICHERO= en deploy.conf) no sube sin un
+#         fichero de aprobado escrito ANTES de lanzar la puerta: las palabras de quien
+#         aprueba entre «» (PALABRAS:) y el commit aprobado (COMMIT:). Con --subir no
+#         arranca; el ensayo lo dice como lo que pararia y sigue midiendo (medir no
+#         se pregunta). Y lo aprobado tiene que ser lo que sube: si un fichero del
+#         arbol cambio despues de ese commit, para.
+ENSAYO_DIR="${QA_RECIBOS_DIR:-${HOME:-${USERPROFILE:-.}}/.qa-receipts}/ensayos"
+ENSAYO_FIN_MARCA="  ENSAYO-COMPLETO · la puerta ha recorrido todos sus pasos hasta la subida"
+ensayo_fichero() { printf '%s/%s.txt\n' "$ENSAYO_DIR" "$(printf '%s' "$SITIO" | sed -E 's#^[a-z]+://##; s#[/:]+$##; s#[^A-Za-z0-9._-]#_#g')"; }
+arbol_hash() { perl "$REF/receipt.pl" --arbol --repo "$REPO" 2>/dev/null | awk '$1=="ARBOL-HASH" { print $2; exit }'; }
+arbol_lista() { perl "$REF/receipt.pl" --arbol --listar --repo "$REPO" 2>/dev/null | sed -nE 's/^[0-9a-f]+[[:space:]]+[0-9]+[[:space:]]+//p'; }
+
+ensayo_resumen() {  # <salida del ensayo> <rc> -> el resumen (L1) · deja ENS_COMPLETO (0|1), ENS_PARAN, ENS_NM
+  local log="$1" rc="$2" filas ultimo
+  ENS_COMPLETO=0
+  [ "$rc" = 0 ] && grep -qxF -- "$ENSAYO_FIN_MARCA" "$log" && ENS_COMPLETO=1
+  # P = una parada que --subir haria (el ensayo la dice y sigue) · N = una linea NO MEDIDO · por paso
+  filas="$(tr -d '\r' < "$log" | awk '
+    /^  [0-9][0-9A-Za-z-]* · / { paso = substr($0, 3); sub(/ · .*/, "", paso) }
+    /\(ensayo: con --subir/ { print "P\t" (paso == "" ? "0" : paso); next }
+    /NO MEDIDO/ && !/NO MEDIDO NO ES UN APROBADO/ { print "N\t" (paso == "" ? "0" : paso) }')"
+  ENS_PARAN="$(printf '%s\n' "$filas" | grep -c '^P')"; ENS_NM="$(printf '%s\n' "$filas" | grep -c '^N')"
+  ultimo="$(tr -d '\r' < "$log" | grep -E '^  [0-9][0-9A-Za-z-]* · ' | tail -1 | cut -c3- | sed 's/ · .*//')"
+  echo
+  echo "=============================================================================="
+  echo "  RESUMEN DEL ENSAYO"
+  echo "=============================================================================="
+  if [ "$ENS_COMPLETO" = 1 ]; then
+    echo "  Recorrido: ENTERO (ha llegado hasta la subida)."
+  else
+    echo "  🔴 Recorrido: CORTADO (salio con $rc${ultimo:+ en el paso $ultimo}). Los pasos de despues NO"
+    echo "     se han corrido: lo que digan, nadie lo sabe aun."
+  fi
+  if [ "$ENS_PARAN" -gt 0 ]; then
+    echo "  Pararian la subida con --subir: $ENS_PARAN, en los pasos:"
+    printf '%s\n' "$filas" | awk -F'\t' '$1=="P" { n[$2]++; if (!($2 in o)) { o[$2]=++k; p[k]=$2 } }
+      END { for (i=1; i<=k; i++) printf "    · %s (%d)\n", p[i], n[p[i]] }'
+  else
+    echo "  Pararian la subida con --subir: ninguna de lo medido."
+  fi
+  if [ "$ENS_NM" -gt 0 ]; then
+    echo "  NO MEDIDO: $ENS_NM linea(s), en los pasos:"
+    printf '%s\n' "$filas" | awk -F'\t' '$1=="N" { n[$2]++; if (!($2 in o)) { o[$2]=++k; p[k]=$2 } }
+      END { for (i=1; i<=k; i++) printf "    · %s (%d)\n", p[i], n[p[i]] }'
+  fi
+  if [ "$ENS_COMPLETO" != 1 ] || [ "$ENS_NM" -gt 0 ]; then
+    echo
+    echo "  🔴 ESTA LISTA NO ESTA CERRADA: $( [ "$ENS_COMPLETO" != 1 ] && echo "el ensayo no ha llegado al final" )$( [ "$ENS_COMPLETO" != 1 ] && [ "$ENS_NM" -gt 0 ] && echo " y " )$( [ "$ENS_NM" -gt 0 ] && echo "hay pasos NO MEDIDO" )."
+    echo "     Lo que no se ha medido tambien puede parar la subida. No se resume como"
+    echo "     «solo queda X» ni «solo frena X»: se dice lo medido y lo que falta por medir."
+  elif [ "$ENS_PARAN" = 0 ]; then
+    echo "  VERDE: ensayo entero, nada de lo medido pararia la subida y nada quedo NO MEDIDO."
+  else
+    echo "  Lista cerrada: el ensayo ha llegado al final y lo ha medido todo; estas son todas."
+  fi
+}
+
+ensayo_apunta() {  # <huella del arbol antes> <despues> -> apunta el ensayo para --subir (L2) · 1 = no vale
+  if [ "$ENS_COMPLETO" != 1 ]; then
+    echo "  L2 · este ensayo NO vale para --subir: no ha llegado al final."; return 1
+  fi
+  if [ -z "$1" ] || [ "$1" != "$2" ]; then
+    echo "  L2 · este ensayo NO vale para --subir: el arbol ha cambiado mientras corria (o no se pudo leer su huella)."; return 1
+  fi
+  mkdir -p "$ENSAYO_DIR" 2>/dev/null
+  printf 'ARBOL-HASH: %s\nEPOCH: %s\nREPO: %s\nPARARIAN: %s\nNO-MEDIDO: %s\nSESION: %s\n' "$1" "$(date +%s)" "$REPO" \
+    "$ENS_PARAN" "$ENS_NM" "${CLAUDE_CODE_SESSION_ID:-${USER:-${USERNAME:-alguien}}}" > "$(ensayo_fichero)" 2>/dev/null \
+    || { echo "  L2 · NO he podido apuntar el ensayo en $(ensayo_fichero): --subir lo pedira otra vez."; return 1; }
+  echo "  L2 · ensayo apuntado para --subir: arbol $1, vale ${HORAS:-12} h."
+}
+
+ensayo_exige() {  # <huella del arbol de hoy> <ahora> · 0 = hay ensayo entero de este arbol · 1 = no · deja ENS_NOTA
+  local f h t p n
+  f="$(ensayo_fichero)"; ENS_NOTA=""
+  [ -n "$1" ] || { ENS_NOTA="no se pudo leer la huella del arbol de hoy"; return 1; }
+  [ -s "$f" ] || { ENS_NOTA="no hay ningun ensayo entero de $SITIO apuntado en esta maquina"; return 1; }
+  h="$(sed -n 's/^ARBOL-HASH: //p' "$f" | tr -d '\r')"; t="$(sed -n 's/^EPOCH: //p' "$f" | tr -d '\r')"
+  p="$(sed -n 's/^PARARIAN: //p' "$f" | tr -d '\r')"; n="$(sed -n 's/^NO-MEDIDO: //p' "$f" | tr -d '\r')"
+  [ "$h" = "$1" ] || { ENS_NOTA="el ultimo ensayo entero fue de otro arbol ($h); el de hoy es $1"; return 1; }
+  case "$t" in ''|*[!0-9]*) ENS_NOTA="el apunte del ensayo no tiene hora"; return 1 ;; esac
+  if [ $(( $2 - t )) -gt $(( ${HORAS:-12} * 3600 )) ]; then
+    ENS_NOTA="el ensayo entero de este arbol tiene $(( ($2 - t) / 3600 )) h, mas de ${HORAS:-12}"; return 1
+  fi
+  ENS_NOTA="ensayo entero de este arbol hace $(( ($2 - t) / 60 )) min: pararian ${p:-?} · NO MEDIDO ${n:-?}"
+  return 0
+}
+
+aprobado_juzga() {  # usa REPO, APROBADO_FICHERO, arbol_lista · 0 = vale (o la web no lo pide) · 1 = no · deja APROB_NOTA
+  local f c p ac cambiados n
+  APROB_NOTA=""
+  [ -n "${APROBADO_FICHERO:-}" ] || return 0
+  f="$REPO/$APROBADO_FICHERO"
+  [ -s "$f" ] || { APROB_NOTA="no existe $APROBADO_FICHERO (el aprobado se escribe ANTES de lanzar la puerta)"; return 1; }
+  p="$(tr -d '\r' < "$f" | sed -n 's/^PALABRAS:[[:space:]]*//p' | tail -1)"
+  c="$(tr -d '\r' < "$f" | sed -n 's/^COMMIT:[[:space:]]*\([0-9a-fA-F]\{7,40\}\).*/\1/p' | tail -1)"
+  printf '%s' "$p" | grep -q '«[^»]*[[:alpha:]][^»]*[[:space:]][^»]*[[:alpha:]][^»]*»' \
+    || { APROB_NOTA="$APROBADO_FICHERO no trae las palabras de quien aprueba (PALABRAS: «…», literales)"; return 1; }
+  [ -n "$c" ] || { APROB_NOTA="$APROBADO_FICHERO no cita el commit aprobado (COMMIT: <hash>)"; return 1; }
+  ac="$(git -C "$REPO" rev-parse --verify -q "$c^{commit}" 2>/dev/null)" \
+    || { APROB_NOTA="el commit $c de $APROBADO_FICHERO no existe en el repo"; return 1; }
+  git -C "$REPO" merge-base --is-ancestor "$ac" HEAD 2>/dev/null \
+    || { APROB_NOTA="el commit $c no esta en la rama que se sube (HEAD)"; return 1; }
+  # lo que se sube es lo aprobado: ningun fichero del arbol distinto del commit aprobado (ni commiteado despues, ni sin commitear)
+  cambiados="$( { git -C "$REPO" diff --name-only --relative "$ac" -- 2>/dev/null; git -C "$REPO" ls-files --others --exclude-standard 2>/dev/null; } \
+    | LC_ALL=C sort -u | LC_ALL=C comm -12 - <(arbol_lista | LC_ALL=C sort -u))"
+  if [ -n "$cambiados" ]; then
+    n="$(printf '%s\n' "$cambiados" | grep -c .)"
+    APROB_NOTA="$n fichero(s) del arbol cambian despues del commit aprobado ${c:0:9}: $(printf '%s\n' "$cambiados" | head -3 | tr '\n' ' ')"
+    return 1
+  fi
+  APROB_NOTA="aprobado: commit ${c:0:9}, ${p:0:120}"
+  return 0
+}
+# <<< ensayo-y-aprobado
+
+# L1 y L2 · el ensayo (sin --subir) se corre entero por debajo y se resume al final. La puerta
+# se lanza otra vez a si misma con la misma orden; la salida se ve igual, y ademas se guarda.
+if [ "$SUBIR" = 0 ] && [ "$SOLO_SERVIDO" = 0 ] && [ "$VER_SUBIDA" = 0 ] && [ "$RETIRAR" = 0 ] && [ -z "$PARAR" ] \
+   && [ "${DEPLOY_ENSAYO_HIJO:-0}" != 1 ]; then
+  ENS_LOG="$(mktemp -t ensayo-XXXXXXXX)"
+  ENS_H0="$(arbol_hash)"
+  DEPLOY_ENSAYO_HIJO=1 bash "$SELF" "${ARGS_ORIG[@]}" 2>&1 | tee "$ENS_LOG"
+  ENS_RC="${PIPESTATUS[0]}"
+  if [ "$ENS_RC" = 2 ]; then rm -f "$ENS_LOG"; exit 2; fi   # uso o deploy.conf: no ha empezado a medir
+  SITIO="$( [ -f "$CONF" ] && . "$CONF" >/dev/null 2>&1; printf '%s' "${SITIO:-${SITE:-}}" )"
+  ensayo_resumen "$ENS_LOG" "$ENS_RC"
+  ensayo_apunta "$ENS_H0" "$(arbol_hash)"
+  rm -f "$ENS_LOG"
+  exit "$ENS_RC"
+fi
+
 echo "=============================================================================="
 echo "  DESPLIEGUE  ·  $REPO"
 echo "=============================================================================="
@@ -182,6 +327,7 @@ fi
 SITIO="${SITIO:-${SITE:-}}"
 SUBIDA="${SUBIDA:-${UPLOAD:-}}"
 MODO_SPEC="${MODO_SPEC:-${SPEC_MODE:-}}"
+APROBADO_FICHERO="${APROBADO_FICHERO:-${APPROVAL_FILE:-}}"   # L3, 13-dic-2026 (bloque ensayo-y-aprobado)
 # D-057 · una web sin GA4 ni Ads POR DECISION lo dice con su motivo: MED-13 (una
 # conversion que llega a GA4/Ads) es entonces NO APLICA, y d057.pl mira que el
 # arbol de verdad no lleve ninguna etiqueta. Sin esto, MED-13 queda sin mirar.
@@ -443,6 +589,37 @@ if [ "$SOLO_SERVIDO" = 1 ]; then
   linea; echo "  G11 · lo servido frente al recibo"; linea
   perl "$REF/receipt.pl" --servido --repo "$REPO" --sitio "$SITIO"
   exit $?
+fi
+
+# ── 0-quater · EL APROBADO Y EL ENSAYO ENTERO, ANTES DE MEDIR NADA (13-dic-2026) ─
+#    L3 y L2 del bloque ensayo-y-aprobado. Van aqui, al arrancar: con --subir, una
+#    puerta que de todas formas no iba a subir no gasta ~50 min en medir para pararse.
+if [ -n "$APROBADO_FICHERO" ]; then
+  linea; echo "  0-quater · el aprobado ($APROBADO_FICHERO)"; linea
+  if aprobado_juzga; then
+    echo "  $APROB_NOTA"
+  else
+    echo "  🔴 $APROB_NOTA."
+    echo "     Esta web declara APROBADO_FICHERO: no se sube sin un fichero escrito ANTES de la"
+    echo "     puerta con las palabras de quien aprueba y el commit aprobado:"
+    echo "         PALABRAS: «…lo que dijo, literal…»"
+    echo "         COMMIT: <hash del commit aprobado>"
+    echo "     Y lo que sube tiene que ser ese commit: lo cambiado despues pide otro aprobado."
+    if [ "$SUBIR" = 1 ]; then echo "  🔴 NO ARRANCO: sin aprobado no se mide ni se sube nada."; exit 1; fi
+    echo "  (ensayo: con --subir, esto para la subida)"
+  fi
+fi
+if [ "$SUBIR" = 1 ]; then
+  linea; echo "  0-quater · el ensayo entero de este arbol"; linea
+  if ensayo_exige "$(arbol_hash)" "$(date +%s)"; then
+    echo "  $ENS_NOTA"
+  else
+    echo "  🔴 NO SUBO: $ENS_NOTA."
+    echo "     --subir exige antes un ensayo ENTERO del mismo arbol, de menos de $HORAS h:"
+    echo "         deploy.sh \"$REPO\"            (sin --subir)"
+    echo "     Asi lo que pararia sale de una vez, no un paso cada ~50 min. No se ha subido nada."
+    exit 1
+  fi
 fi
 
 # ── 0-bis · ¿CONTRA QUE SE MIDIO EL RECIBO? ──────────────────────────────────
@@ -834,6 +1011,15 @@ paginas_cambiadas() {   # -> URLS_CAMBIADAS, CAMBIADAS_ALTAS, CAMBIADAS_N, URLS_
     [[ "$rel" =~ ^google[0-9a-f]+\.html$ ]] && continue   # verificacion de Search Console
     # todas, sin tope y tambien las declaradas: el cierre mira que se sirva CADA una (5-nov-2026)
     CAMBIADAS_TODAS="${CAMBIADAS_TODAS:+$CAMBIADAS_TODAS }$rel"
+    # 13-dic-2026 · un .html con noindex bajo assets/ es el reproductor de un video que una pagina
+    #    carga en un iframe, no una pagina (climentmedia, 7-dic: assets/v3/video/vivo-es.html salia
+    #    FALLA de structure-gate y measure-screens por no tener hero, cierre ni CTA de pagina de
+    #    servicio; revisor-web a70c8e7ac, D-037 caja 3). Se sigue sirviendo y el cierre comprueba
+    #    que se sirva (CAMBIADAS_TODAS, arriba); solo no entra en la medida de pagina. Sin noindex,
+    #    o fuera de assets/ (una gracias noindex), se mide como siempre: su caso en deploy-tests.
+    case "/$rel" in /assets/*)
+      [ -f "$REPO/$rel" ] && head -c 8192 "$REPO/$rel" | grep -qiE '<meta[^>]*(name="?robots"?[^>]*noindex|noindex[^>]*name="?robots)' && continue ;;
+    esac
     r="$(pagina_ruta "$rel")"; d="${r%/}"
     case "$decl" in *" $d| "*) continue ;; esac
     if [ "$CAMBIADAS_N" -lt "$URLS_CAMBIADAS_MAX" ]; then
@@ -2124,6 +2310,7 @@ if [ -z "$SUBIDA" ]; then
     echo "     todo lo verde de arriba habla del arbol del repo. Nadie ha mirado aun"
     echo "     lo que sirve $SITIO."
   fi
+  [ "$SUBIR" != 1 ] && echo "$ENSAYO_FIN_MARCA"
   exit 0
 fi
 CMD="$SUBIDA"
@@ -2135,7 +2322,9 @@ esac
 if [ "$SUBIR" != 1 ]; then
   echo "  (ensayo: NO se sube nada)"
   echo
-  echo "  El gate ha pasado. El comando que se ejecutaria es:"
+  # L1 · 13-dic-2026 · decia «El gate ha pasado» aunque arriba hubiera paradas y NO MEDIDO:
+  #    el veredicto del ensayo lo da su resumen, al final.
+  echo "  El ensayo ha llegado a la subida (el veredicto, en el RESUMEN DEL ENSAYO). El comando que se ejecutaria es:"
   echo "      $CMD"
   # ── 🔴 EL ENSAYO QUE DE VERDAD ENSEÑA ALGO (11-ago-2026) ──────────────────
   #  Hasta hoy el ensayo imprimia la linea y paraba. Servia cuando la subida era
@@ -2159,9 +2348,11 @@ if [ "$SUBIR" != 1 ]; then
     eval "$CMD --ensayo"
     RCE=$?
     echo
-    [ "$RCE" != 0 ] && echo "  ⚠ el ensayo ha terminado en $RCE: miralo antes de subir."
+    [ "$RCE" != 0 ] && echo "  ⚠ el ensayo ha terminado en $RCE: miralo antes de subir." \
+      && echo "  (ensayo: con --subir, un subidor que falla en seco pararia la subida)"
   fi
   echo
+  echo "$ENSAYO_FIN_MARCA"
   echo "  Para subir de verdad, repetir con --subir."
   exit 0
 fi

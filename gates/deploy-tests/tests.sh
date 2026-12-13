@@ -209,6 +209,22 @@ else
     "e2e2e2e2 10 estilo.css" "ffffffff 10 guias/reembolso.html" "11111111 10 _og/x.html" "22222222 10 google0a1b2c.html" > "$RP/hoy"
   cambia "un alta y su hub cambiado entran; ni CSS, ni _, ni 404, ni la de Google" "/ /contact" 8 "/ /contact /guias/reembolso /guias/||0|"
   cambia "lo ya declarado no se repite (con o sin barra)"  "/ /contact /guias" 8 "/ /contact /guias /guias/reembolso||0|"
+  # 13-dic-2026 · EL REPRODUCTOR EN IFRAME (climentmedia, 7-dic): un .html noindex bajo assets/ no es
+  #    una pagina y no se mide como tal. El rojo: sin noindex bajo assets/, y una gracias noindex fuera
+  #    de assets/ (con los atributos al reves), se siguen midiendo.
+  mkdir -p "$RP/assets/video" "$RP/gracias"
+  printf '<!doctype html><html><head><meta name="robots" content="noindex"></head><body><video></video></body></html>\n' > "$RP/assets/video/vsl.html"
+  printf '<!doctype html><html><head></head><body><video></video></body></html>\n' > "$RP/assets/video/demo.html"
+  printf '<!doctype html><html><head><meta content="noindex" name="robots"></head><body>gracias</body></html>\n' > "$RP/gracias/index.html"
+  HOY_ANTES="$(cat "$RP/hoy")"
+  printf '%s\n' "aaaaaaaa 10 index.html" "bbbbbbbb 10 contact.html" "cccccccc 10 guias/index.html" "dddddddd 10 404.html" \
+    "eeeeeeee 10 estilo.css" "33333333 10 assets/video/vsl.html" "44444444 10 assets/video/demo.html" "55555555 10 gracias/index.html" > "$RP/hoy"
+  cambia "reproductor noindex bajo assets/ fuera; sin noindex, o fuera de assets/, dentro" "/" 8 "/ /assets/video/demo /gracias/||0|"
+  # y el cierre sigue mirando que se sirva: entra en CAMBIADAS_TODAS
+  got="$( ( REPO="$RP"; URLS_NAVEGADOR="/"; . "$PC"; arbol_huellas() { cat "$RP/hoy"; }; paginas_cambiadas; printf '%s' "$CAMBIADAS_TODAS" ) 2>&1 )"
+  case " $got " in *" assets/video/vsl.html "*) ok=$((ok+1)); printf '  PASA  %s\n' "el reproductor fuera de la medida sigue en CAMBIADAS_TODAS (el cierre mira que se sirva)" ;;
+    *) ko=$((ko+1)); printf '  MAL   %s\n        sale: %s\n' "el reproductor fuera de la medida sigue en CAMBIADAS_TODAS" "$got" ;; esac
+  rm -rf "$RP/assets" "$RP/gracias"; printf '%s\n' "$HOY_ANTES" > "$RP/hoy"
   # 🔴 7-nov-2026 · LA MEDIDA CORTA: una subida de 28 paginas midio 8 y subio 20 sin medir,
   #    una con un FALLA nuevo. Pasado el tope, la medida corta; fuera, solo pasados los dos.
   cambia "pasado el tope, la medida corta (altas primero)" "/" 1 "/ /guias/reembolso|/guias/|0|"
@@ -935,6 +951,127 @@ POD MANAGER: NO MEDIDO (no hay sites/x.test/inbox)" REVISION_CMD="bash $RV_DOBLE
   else ko=$((ko+1)); printf '  MAL   %s · %s\n' "2-octies: el bloque lleva un solo exit (el del FALTA con --subir)" "$RV_EXITS"; fi
   rm -rf "$RV_BLOQUE" "$RV_DIR"
 fi
+
+# =============================================================================
+#  EL ENSAYO ENTERO, SU RESUMEN Y EL APROBADO (13-dic-2026). Una subida del 7-dic:
+#  L1 · se dijo «solo frena el reproductor» con pasos NO MEDIDO, y salieron tres
+#       paginas mas: con un NO MEDIDO o cortado, el resumen dice que la lista no esta cerrada.
+#  L2 · --subir paro tres veces, ~50 min cada una: exige un ensayo entero del mismo arbol.
+#  L3 · una web que lo declara no sube sin el aprobado (palabras literales y commit).
+#  Los bytes de la puerta entre sus marcas; git de verdad en un repo de prueba.
+# =============================================================================
+EA_BLOQUE="$(mktemp -t ensayo-XXXXXXXX)"; EA_DIR="$(mktemp -d -t ensayo-dir-XXXXXXXX)"
+A9=$(grep -n '^# >>> ensayo-y-aprobado' "$PUERTA" | head -1 | cut -d: -f1)
+B9=$(grep -n '^# <<< ensayo-y-aprobado' "$PUERTA" | head -1 | cut -d: -f1)
+if [ -z "${A9:-}" ] || [ -z "${B9:-}" ] || [ "$A9" -ge "$B9" ]; then
+  ko=$((ko+1)); echo "  MAL   no encuentro el bloque ensayo-y-aprobado en $PUERTA (marcas movidas o borradas)"
+else
+  sed -n "${A9},${B9}p" "$PUERTA" > "$EA_BLOQUE"
+  ea_si() { # nombre · fichero · lo que TIENE que salir · lo que NO puede salir (cadenas fijas)
+    local bien=1
+    [ -n "$3" ] && ! grep -qF -- "$3" "$2" && bien=0
+    [ -n "$4" ] &&   grep -qF -- "$4" "$2" && bien=0
+    if [ "$bien" = 1 ]; then ok=$((ok+1)); printf '  PASA  %s\n' "$1"
+    else ko=$((ko+1)); printf '  MAL   %s\n' "$1"; sed 's/^/        /' "$2"; fi
+  }
+  # ── L1 · el resumen ──
+  ea_resumen() { # <log> <rc> -> la salida en $TMP
+    ( QA_RECIBOS_DIR="$EA_DIR/recibos"; SITIO="https://x.test"; REPO="$EA_DIR"; REF="$EA_DIR"; HORAS=12; . "$EA_BLOQUE"
+      ensayo_resumen "$1" "$2"; echo "ENS:$ENS_COMPLETO:$ENS_PARAN:$ENS_NM" ) > "$TMP" 2>&1
+  }
+  FIN="  ENSAYO-COMPLETO · la puerta ha recorrido todos sus pasos hasta la subida"
+  printf '%s\n' "  1 · el recibo" "  VEREDICTO: PASA" "  3 · subida" "$FIN" > "$EA_DIR/verde.log"
+  ea_resumen "$EA_DIR/verde.log" 0
+  ea_si "L1: entero, sin paradas ni NO MEDIDO: VERDE" "$TMP" "VERDE: ensayo entero" "NO ESTA CERRADA"
+  # 🔴 EL CASO DEL 7-DIC: una parada medida y un paso NO MEDIDO. No es «solo queda» la parada.
+  printf '%s\n' "  1 · el recibo" "  1-quater · los gates de navegador sobre el candidato" \
+    "    structure-gate  /assets/v/vivo  390px  FALLA" "  (ensayo: con --subir, esto para la subida)" \
+    "    measure-screens /precios/  390px  NO MEDIDO (el ancho no coincide o no cargo)" \
+    "  🔴 NO MEDIDO NO ES UN APROBADO. Esta web declara URLS_NAVEGADOR" \
+    "  2-bis · spec contra arbol: sin MODO_SPEC. NO MEDIDO." "  3 · subida" "$FIN" > "$EA_DIR/nm.log"
+  ea_resumen "$EA_DIR/nm.log" 0
+  ea_si "L1: con un NO MEDIDO, la lista NO esta cerrada" "$TMP" "ESTA LISTA NO ESTA CERRADA" "Lista cerrada"
+  ea_si "L1: con un NO MEDIDO, nunca «solo queda» ni VERDE" "$TMP" "· 1-quater (1)" "VERDE"
+  ea_si "L1: los NO MEDIDO, contados por paso (y la cabecera roja no cuenta)" "$TMP" "ENS:1:1:2" ""
+  ea_si "L1: el paso del NO MEDIDO se nombra" "$TMP" "· 2-bis (1)" ""
+  # cortado: sin la marca del final, con rc 1, en el 1-quater
+  head -4 "$EA_DIR/nm.log" > "$EA_DIR/corte.log"
+  ea_resumen "$EA_DIR/corte.log" 1
+  ea_si "L1: un ensayo cortado lo dice, con su paso" "$TMP" "Recorrido: CORTADO (salio con 1 en el paso 1-quater)" "Recorrido: ENTERO"
+  ea_si "L1: un ensayo cortado no es una lista cerrada, aunque no lleve NO MEDIDO" "$TMP" "el ensayo no ha llegado al final" "Lista cerrada"
+  # la marca sola no basta: con rc distinto de 0 no es entero
+  ea_resumen "$EA_DIR/verde.log" 1
+  ea_si "L1: con la marca pero rc 1, no es entero" "$TMP" "ENS:0:" "VERDE"
+  printf '%s\n' "  1 · el recibo" "  2-octies · revision" "  (ensayo: con --subir, la puerta pararia aqui)" "  3 · subida" "$FIN" > "$EA_DIR/para.log"
+  ea_resumen "$EA_DIR/para.log" 0
+  ea_si "L1: entero y todo medido, con una parada: lista cerrada (no VERDE)" "$TMP" "Lista cerrada" "VERDE"
+  # ── L2 · el ensayo entero del mismo arbol ──
+  ea_l2() { # <ENS_COMPLETO> <hash antes> <hash despues> <hash de hoy> <ahora> -> $TMP · EA_RC del exige
+    ( QA_RECIBOS_DIR="$EA_DIR/recibos"; SITIO="https://x.test"; REPO="$EA_DIR"; REF="$EA_DIR"; HORAS=12; . "$EA_BLOQUE"
+      ENS_COMPLETO="$1"; ENS_PARAN=0; ENS_NM=0
+      [ "$2" = - ] || ensayo_apunta "$2" "$3"
+      ensayo_exige "$4" "$5"; r=$?; echo "EXIGE:$r · $ENS_NOTA" ) > "$TMP" 2>&1
+  }
+  AHORA="$(date +%s)"
+  ea_l2 1 - - aaaa "$AHORA"
+  ea_si "L2: sin ningun ensayo apuntado, --subir no sube" "$TMP" "EXIGE:1 · no hay ningun ensayo entero" ""
+  ea_l2 0 aaaa aaaa aaaa "$AHORA"
+  ea_si "L2: un ensayo cortado no se apunta" "$TMP" "no ha llegado al final" "EXIGE:0"
+  ea_l2 1 aaaa bbbb bbbb "$AHORA"
+  ea_si "L2: un arbol que cambia durante el ensayo no se apunta" "$TMP" "el arbol ha cambiado mientras corria" "EXIGE:0"
+  ea_l2 1 aaaa aaaa aaaa "$AHORA"
+  ea_si "L2: ensayo entero del mismo arbol: --subir sigue" "$TMP" "EXIGE:0 · ensayo entero de este arbol" ""
+  ea_l2 1 - - cccc "$AHORA"
+  ea_si "L2: el ensayo de otro arbol no vale" "$TMP" "EXIGE:1 · el ultimo ensayo entero fue de otro arbol" ""
+  ea_l2 1 - - aaaa "$(( AHORA + 13 * 3600 ))"
+  ea_si "L2: un ensayo de mas de --horas no vale" "$TMP" "h, mas de 12" "EXIGE:0"
+  # y en la puerta: el ensayo se resume y se apunta; --subir lo exige ANTES del paso 1 (no a los 50 min)
+  EA_L2="$(grep -n '0-quater · el ensayo entero de este arbol' "$PUERTA" | head -1 | cut -d: -f1)"
+  EA_P1="$(grep -n 'linea; echo "  1 · el recibo"' "$PUERTA" | head -1 | cut -d: -f1)"
+  if [ -n "$EA_L2" ] && [ -n "$EA_P1" ] && [ "$EA_L2" -lt "$EA_P1" ] && grep -q 'DEPLOY_ENSAYO_HIJO=1 bash "\$SELF"' "$PUERTA" \
+     && grep -q '^  ensayo_resumen "\$ENS_LOG"' "$PUERTA" && grep -q '^  ensayo_apunta "\$ENS_H0"' "$PUERTA" \
+     && grep -q '^echo "\$ENSAYO_FIN_MARCA"\|  echo "\$ENSAYO_FIN_MARCA"' "$PUERTA"; then
+    ok=$((ok+1)); printf '  PASA  %s\n' "L2: la puerta resume y apunta el ensayo, y --subir lo exige antes del paso 1"
+  else ko=$((ko+1)); printf '  MAL   %s (0-quater en %s, paso 1 en %s)\n' "L2: la puerta resume y apunta el ensayo, y --subir lo exige antes del paso 1" "$EA_L2" "$EA_P1"; fi
+  # ── L3 · el aprobado ──
+  EA_R="$EA_DIR/repo"; mkdir -p "$EA_R/_deploy" "$EA_R/_seo"
+  ( cd "$EA_R" && git init -q && git config user.email t@t.test && git config user.name t \
+    && printf '<p>uno</p>\n' > index.html && printf 'body{}\n' > estilo.css && printf 'x\n' > _seo/plan.md \
+    && git add index.html estilo.css _seo/plan.md && git commit -qm uno ) >/dev/null 2>&1
+  EA_C1="$(git -C "$EA_R" rev-parse HEAD)"
+  ea_l3() { # <APROBADO_FICHERO> -> $TMP
+    ( QA_RECIBOS_DIR="$EA_DIR/recibos"; SITIO="https://x.test"; REPO="$EA_R"; REF="$EA_DIR"; HORAS=12; APROBADO_FICHERO="$1"; . "$EA_BLOQUE"
+      arbol_lista() { printf '%s\n' index.html estilo.css; }
+      aprobado_juzga; r=$?; echo "APROB:$r · $APROB_NOTA" ) > "$TMP" 2>&1
+  }
+  AP="$EA_R/_deploy/aprobado.md"
+  ea_l3 ""
+  ea_si "L3: una web que no lo declara no lo necesita" "$TMP" "APROB:0" ""
+  ea_l3 _deploy/aprobado.md
+  ea_si "L3: sin el fichero, no" "$TMP" "APROB:1 · no existe _deploy/aprobado.md" ""
+  printf 'COMMIT: %s\n' "$EA_C1" > "$AP"; ea_l3 _deploy/aprobado.md
+  ea_si "L3: sin las palabras, no" "$TMP" "APROB:1 · _deploy/aprobado.md no trae las palabras" ""
+  printf 'PALABRAS: si, subelo esta noche\nCOMMIT: %s\n' "$EA_C1" > "$AP"; ea_l3 _deploy/aprobado.md
+  ea_si "L3: unas palabras sin «» (no literales), no" "$TMP" "no trae las palabras" "APROB:0"
+  printf 'PALABRAS: «si, subelo esta noche»\n' > "$AP"; ea_l3 _deploy/aprobado.md
+  ea_si "L3: sin el commit, no" "$TMP" "no cita el commit aprobado" "APROB:0"
+  printf 'PALABRAS: «si, subelo esta noche»\nCOMMIT: 0123456789abcdef\n' > "$AP"; ea_l3 _deploy/aprobado.md
+  ea_si "L3: un commit que no existe, no" "$TMP" "no existe en el repo" "APROB:0"
+  printf 'PALABRAS: «si, subelo esta noche»\r\nCOMMIT: %s\r\n' "$EA_C1" > "$AP"; ea_l3 _deploy/aprobado.md
+  ea_si "L3: palabras y commit, y el arbol es ese commit: vale (tambien con CRLF)" "$TMP" "APROB:0 · aprobado: commit ${EA_C1:0:9}" ""
+  ( cd "$EA_R" && printf 'y\n' >> _seo/plan.md && git commit -qam plan ) >/dev/null 2>&1; ea_l3 _deploy/aprobado.md
+  ea_si "L3: lo que cambia despues fuera del arbol (_seo/) no lo invalida" "$TMP" "APROB:0" ""
+  printf '<p>dos</p>\n' > "$EA_R/index.html"; ea_l3 _deploy/aprobado.md
+  ea_si "L3: un fichero del arbol sin commitear despues del aprobado, no" "$TMP" "APROB:1 · 1 fichero(s) del arbol cambian despues del commit aprobado" ""
+  ( cd "$EA_R" && git commit -qam dos ) >/dev/null 2>&1; ea_l3 _deploy/aprobado.md
+  ea_si "L3: un fichero del arbol commiteado despues del aprobado, no" "$TMP" "index.html" "APROB:0"
+  # y en la puerta: L3 va antes del paso 1, y con --subir no arranca
+  EA_L3="$(grep -n '0-quater · el aprobado' "$PUERTA" | head -1 | cut -d: -f1)"
+  if [ -n "$EA_L3" ] && [ -n "$EA_P1" ] && [ "$EA_L3" -lt "$EA_P1" ] && grep -q 'NO ARRANCO: sin aprobado' "$PUERTA"; then
+    ok=$((ok+1)); printf '  PASA  %s\n' "L3: la puerta juzga el aprobado antes del paso 1 y, con --subir, no arranca"
+  else ko=$((ko+1)); printf '  MAL   %s\n' "L3: la puerta juzga el aprobado antes del paso 1 y, con --subir, no arranca"; fi
+fi
+rm -rf "$EA_BLOQUE" "$EA_DIR"
 
 rm -f "$TMP" "$VACIO" "$ANT" "$RET"
 echo
