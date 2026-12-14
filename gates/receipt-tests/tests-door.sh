@@ -26,7 +26,14 @@ export NAV_HOST_CONF="$T/no-hay-nav-host.conf"
 OK=0; MAL=0
 
 r() { local nombre="$1" esp="$2"; shift 2
-  local out rc; out="$("$@" 2>&1)"; rc=$?
+  local out rc a sin=() hay=0
+  # L2 (13-dic-2026): --subir exige un ensayo entero del mismo arbol. Como haria quien sube, el
+  # banco ensaya antes con la misma orden sin --subir; si el ensayo no llega al final, --subir
+  # para en 0-quater y lo que el caso espera decir no sale (y el caso falla, que es lo que toca).
+  # Lo que prueba L2 en si (sin ensayo, otro arbol, caducado) esta en deploy-tests/tests.sh.
+  for a in "$@"; do case "$a" in --subir|--upload) hay=1 ;; *) sin+=("$a") ;; esac; done
+  [ "$hay" = 1 ] && [ "${SIN_ENSAYO_PREVIO:-0}" != 1 ] && "${sin[@]}" >/dev/null 2>&1
+  out="$("$@" 2>&1)"; rc=$?
   if [ "$rc" = "$esp" ]; then OK=$((OK+1)); printf '  PASA  %-52s (exit %s)\n' "$nombre" "$rc"
   else MAL=$((MAL+1)); printf '  FALLA %-52s (exit %s, esperaba %s)\n' "$nombre" "$rc" "$esp"
        printf '%s\n' "$out" | sed 's/^/          /'; fi
@@ -201,6 +208,11 @@ echo "-- 6 · LA PUERTA: recibo en rojo ----------------------------------------
 perl "$REF/receipt.pl" --escribir --repo "$T/repo" --json "$T/qa-rojo.json" \
      --sitio "http://127.0.0.1:$PUERTO" >/dev/null
 r "no llega ni a ensenar el comando"        1 bash "$REF/deploy.sh" "$T/repo" --subir
+#  Desde L2 (13-dic-2026), en rojo el ensayo no llega al final y no se apunta: --subir para
+#  en 0-quater y manda a ensayar, y la regla y el arreglo los dice ese ensayo.
+contiene "para antes de medir: sin ensayo"    "NO SUBO: no hay ningun ensayo entero"
+no_contiene "y no sube nada"                  "subida de pruebas hecha"
+r "el ensayo en rojo lo dice"               1 bash "$REF/deploy.sh" "$T/repo"
 contiene "cita la regla"                      "EN ROJO NO SE DESPLIEGA"
 contiene "dice como arreglarlo"               "qa-master.pl"
 
