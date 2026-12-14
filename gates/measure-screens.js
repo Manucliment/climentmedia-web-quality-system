@@ -331,10 +331,20 @@
   //  disabled), y SIN los que el selector de arriba deja fuera a proposito: los conmutadores de un acordeon o un menu
   //  (aria-expanded), las pestanas (role=tab) y los de submit, que ya son CTA. Solo quita el umbral de «>= 2 CTA»: el
   //  tramo sin CTA sigue contando, como en qa-master.
+  //  14-dic-2026: con texto o con nombre en aria-label: una carta o un icono que se eligen no llevan texto visible
+  //  (tres <button aria-label="..."> con solo un <svg> dentro daban «solo 0 CTA»; banco f38 PASA, f39 sin nombre FALLA).
   const eleccion = [...main.querySelectorAll('button:not([disabled])')].filter(b =>
-    b.getBoundingClientRect().height > 0 && (b.innerText || '').trim() &&
+    b.getBoundingClientRect().height > 0 && ((b.innerText || '').trim() || (b.getAttribute('aria-label') || '').trim()) &&
     !b.hasAttribute('aria-expanded') && b.getAttribute('role') !== 'tab' &&
     String(b.type || '').toLowerCase() !== 'submit' && !b.closest('nav,header,footer'));
+  // 14-dic-2026 · Y LAS RESPUESTAS TIPO RADIO DE UN TEST. Un quiz que se contesta con <input type=radio> dentro de un
+  //  <form> (el input oculto, la respuesta pintada en su <label>) daba «solo 0 CTA» con seis respuestas en la primera
+  //  pantalla: es la misma pagina-configurador, elegida con radios en vez de con <button>. Cuenta cada respuesta que se
+  //  ve (por su <label>); fuera de un <form> no cuenta (un filtro o una encuesta suelta). Banco: f36 PASA, f37 FALLA.
+  const respuestas = [...main.querySelectorAll('form input[type=radio]:not([disabled])')]
+    .map(r => (r.labels && r.labels[0]) || r.closest('label') || r)
+    .filter(e => e.getBoundingClientRect().height > 0 && !e.closest('nav,header,footer'));
+  eleccion.push(...respuestas.filter(e => !eleccion.includes(e)));
   const configurador = totalCTA < 2 && eleccion.length >= 3;
   if (exigeCTA && totalCTA < 2 && !configurador) fallos.push(`solo ${totalCTA} CTA en toda la pagina`);
 
@@ -355,7 +365,7 @@
       sinCTA: `${sinCTA.length}/${bloques.length}`,
       ctasTotales: totalCTA,
       reglasDeCTA: !exigeCTA ? `no se aplican: tipo «${tipoPagina}» (${mainTipo ? 'declarado en <main>' : 'por la ruta'})`
-        : configurador ? `pagina-configurador: ${totalCTA} CTA y ${eleccion.length} botones de eleccion; el minimo de 2 CTA no se aplica (la excepcion declarada, 08-qa-final; EST-06b en qa-master). El tramo sin CTA, si`
+        : configurador ? `pagina-configurador: ${totalCTA} CTA y ${eleccion.length} opciones de eleccion (botones o respuestas tipo radio de un formulario); el minimo de 2 CTA no se aplica (la excepcion declarada, 08-qa-final; EST-06b en qa-master). El tramo sin CTA, si`
         : 'se aplican',
       mayorTramoSinCTA: `${peorRacha} bloques = ${(peorPx / vh).toFixed(1)} pantallas`,
     },

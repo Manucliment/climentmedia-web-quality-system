@@ -6788,11 +6788,12 @@ sub lente_estructura {
             # button.stepper__item.
             # NO se cambian las clases del componente para que el gate lo vea:
             # eso es maquillar el instrumento y deja la web peor que antes.
-            my $conf = ($ctas < 2 && ($DOM{buttons_visibles} // 0) >= 3);
+            my $eleccion = ($DOM{buttons_visibles} // 0) + ($DOM{radios_en_form} // 0);
+            my $conf = ($ctas < 2 && $eleccion >= 3);
             if ($ctas < 2 && !$conf) { push @d, sprintf('CTAs: %d', $ctas) }
             elsif ($conf) {
                 aviso(lente=>'ESTRUCTURA', id=>'EST-06b', titulo=>'FALSO FALLA de CTAs: pagina-configurador',
-                      donde=>$u, dato=>"$ctas CTA con clase reconocida, pero ".$DOM{buttons_visibles}.' <button> visibles',
+                      donde=>$u, dato=>"$ctas CTA con clase reconocida, pero ".($DOM{buttons_visibles} // 0).' <button> visibles y '.($DOM{radios_en_form} // 0).' respuestas tipo radio en un formulario',
                       umbral=>'excepcion declarada, no se arregla',
                       proc=>'08-qa-final «la unica excepcion declarada» · medido en shop.site-b.example/a-medida.html el 7-ago-2026',
                       hacer=>'ANOTARLO Y SEGUIR. 🔴 No cambies las clases del componente para que el gate lo vea');
@@ -7046,7 +7047,13 @@ sub snippet_js_plantilla {
   const cta = [...main.querySelectorAll(sel)].filter(e => e.getBoundingClientRect().height > 0);
   out.ctas = cta.length;
   out.buttons_visibles = [...main.querySelectorAll('button:not([disabled])')]
-      .filter(e => e.getBoundingClientRect().height > 0 && e.innerText.trim()).length;
+      .filter(e => e.getBoundingClientRect().height > 0 && (e.innerText.trim() || (e.getAttribute('aria-label') || '').trim())).length;
+  // 14-dic-2026 · un <button> con su nombre en aria-label (una carta, un icono) tambien es una eleccion.
+  // 14-dic-2026 · las respuestas tipo radio de un test dentro de un <form> son la misma interaccion principal que los
+  //  <button> de un configurador (measure-screens.js las cuenta igual desde hoy). Se ven por su <label>.
+  out.radios_en_form = [...main.querySelectorAll('form input[type=radio]:not([disabled])')]
+      .map(r => (r.labels && r.labels[0]) || r.closest('label') || r)
+      .filter(e => e.getBoundingClientRect().height > 0).length;
 
   // 7-dic-2026 · the CTAs are counted inside <main>, so the last stretch closes where <main>
   // ends, not at doc.scrollHeight: the footer sits outside <main> and is the same on every page.

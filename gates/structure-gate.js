@@ -1360,9 +1360,31 @@ const ultimo      = ficha[ficha.length - 1];
 const fijo = el => { for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
                        const p = getComputedStyle(n).position;
                        if (p === 'fixed' || p === 'sticky') return true; } return false; };
+/* 14-dic-2026 · UN TEST DE RESPUESTAS TIPO RADIO ES UNA ACCION, Y UNA SOLA.
+ * SEL_ACC no mira <input type=radio>: un quiz cuyo primer paso son seis respuestas dentro de un <form>, sin boton hasta
+ * el ultimo paso, daba «HERO · sin ninguna accion» en una landing (la primera pregunta ES la conversion: lo que se
+ * marca viaja en el envio). Cada grupo (mismo <form> y mismo name) cuenta como UNA accion de conversion y nunca como
+ * primaria: seis respuestas con fondo no son seis botones rellenos compitiendo. Se ve por su <label> (el input suele ir
+ * oculto y pintado por CSS). Fuera de un <form> no cuenta: un filtro o una encuesta suelta no convierten.
+ * Banco: Q1 (landing con el test en el hero, PASA) y Q1b (el mismo test sin <form>, FALLA). */
+const GRUPOS_RADIO = new Set();
+{
+  const vistos = new Map();
+  [...raiz.querySelectorAll('form input[type=radio]:not([disabled])')].forEach(r => {
+    const caja = (r.labels && r.labels[0]) || r.closest('label') || r;
+    if (!visible(caja) || esCromo(caja) || fijo(caja)) return;
+    if (caja.getBoundingClientRect().top + scrollY >= innerHeight) return;
+    const clave = r.form ? r.form : r.closest('form');
+    const k = (clave ? [...document.forms].indexOf(clave) : -1) + '|' + (r.name || r.id);
+    if (vistos.has(k)) return;
+    const rep = r.closest('[role=radiogroup],fieldset') || caja;
+    vistos.set(k, rep); GRUPOS_RADIO.add(rep);
+  });
+}
 const accHero = [...raiz.querySelectorAll(SEL_ACC)]
   .filter(visible).filter(el => !esCromo(el)).filter(el => !fijo(el))
-  .filter(el => el.getBoundingClientRect().top + scrollY < innerHeight);
+  .filter(el => el.getBoundingClientRect().top + scrollY < innerHeight)
+  .concat([...GRUPOS_RADIO]);
 const accBloque1 = bloques.length ? accionesDe(bloques[0]) : [];
 
 const fallos = [], avisos = [];
@@ -1486,8 +1508,8 @@ if (PERFIL.hero) {
     fallos.push(`HERO · sin ninguna accion en la primera altura de viewport ` +
                 `(pliegue en ${innerHeight}px; ${accBloque1.length} accion(es) en el bloque 1)`);
   } else {
-    const conv = accHero.filter(convierte);
-    const prim = accHero.filter(primaria);
+    const conv = accHero.filter(el => GRUPOS_RADIO.has(el) || convierte(el));
+    const prim = accHero.filter(el => !GRUPOS_RADIO.has(el) && primaria(el));
     if (PERFIL.hero === true && !conv.length && !CFG.ecommerce)
       fallos.push(`HERO · ${accHero.length} accion(es) y ninguna es mecanismo de conversion: ` +
                   `es un hero que ENLACA, no que convierte`);

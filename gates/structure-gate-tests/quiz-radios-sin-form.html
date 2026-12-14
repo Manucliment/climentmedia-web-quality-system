@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<!-- Sintética (14-dic-2026), espejo de quiz-radios-landing.html SIN <form> (Q1b, FALLA). Una landing cuyo primer paso es un test de seis respuestas tipo radio dentro de un <form>,
+     sin ningún botón hasta el último paso (oculto). Las respuestas llevan fondo propio: no son seis primarias. Caso Q1:
+     PASA (con el gate de antes, «HERO · sin ninguna accion»). Su espejo, quiz-radios-sin-form.html (Q1b), es el mismo
+     test sin <form> y sigue FALLANDO: un grupo de radios suelto no convierte. -->
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test · Ejemplo</title>
+<meta name="description" content="Contesta cuatro preguntas y te decimos qué hacer.">
+<style>
+ :root{--tinta:#16181d;--papel:#fff;--acento:#1d4ed8;--tenue:#4b5563;--linea:#e5e7eb;--caja:#f6f7f9;--burbuja:#ede9fe}
+ *{box-sizing:border-box} body{margin:0;font:1.0625rem/1.6 system-ui,sans-serif;color:var(--tinta);background:var(--papel)}
+ header,footer{padding:1rem 1.5rem;border-bottom:1px solid var(--linea)} footer{border-top:1px solid var(--linea);border-bottom:0}
+ main{max-width:1120px;margin:0 auto;padding:2rem 1.5rem}
+ h1{font-size:2.25rem;line-height:1.15;margin:0 0 .5rem} .entradilla{color:var(--tenue);max-width:36em;margin:0 0 1.25rem}
+ .test{display:grid;gap:1rem;background:var(--caja);padding:1.25rem;border-radius:10px}
+ .ops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}
+ .op{display:block;position:relative;background:var(--burbuja);border-radius:14px;padding:.8rem 1rem;cursor:pointer;font-weight:600}
+ .op input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+ .paso2{display:none} .btn{background:var(--acento);color:#fff;border:0;border-radius:8px;padding:.85rem 1.4rem;font:inherit;font-weight:600}
+ .rejilla{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5rem} .rejilla h3{margin:0 0 .3rem;font-size:1.125rem} .rejilla p{margin:0}
+ @media (max-width:760px){.ops,.rejilla{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header><a href="/">Ejemplo</a></header>
+<main data-tipo="landing">
+ <section data-sec="hero">
+  <h1>¿Qué necesitas arreglar en casa?</h1>
+  <p class="entradilla">Contesta cuatro preguntas y te decimos quién puede ir y cuándo.</p>
+  <div class="test">
+   <p id="p1"><strong>¿Qué es lo que falla?</strong></p>
+   <div class="ops" role="radiogroup" aria-labelledby="p1">
+    <label class="op" for="s1"><input type="radio" id="s1" name="situacion" value="1">Una fuga de agua</label>
+    <label class="op" for="s2"><input type="radio" id="s2" name="situacion" value="2">Un enchufe que no va</label>
+    <label class="op" for="s3"><input type="radio" id="s3" name="situacion" value="3">Una puerta que no cierra</label>
+    <label class="op" for="s4"><input type="radio" id="s4" name="situacion" value="4">Una persiana atascada</label>
+    <label class="op" for="s5"><input type="radio" id="s5" name="situacion" value="5">Un grifo que gotea</label>
+    <label class="op" for="s6"><input type="radio" id="s6" name="situacion" value="6">Otra cosa</label>
+   </div>
+   <div class="paso2"><label>Tu teléfono<input type="tel" name="telefono"></label><button class="btn" type="submit">Enviar</button></div>
+  </div>
+ </section>
+ <section data-sec="recurso">
+  <h2>Cómo funciona</h2>
+  <div class="rejilla">
+   <div><h3>1 · Contestas</h3><p>Cuatro preguntas, un minuto.</p></div>
+   <div><h3>2 · Lo leemos</h3><p>Alguien del taller lee lo que marcas.</p></div>
+   <div><h3>3 · Te llamamos</h3><p>Te llamamos el mismo día para darte hora.</p></div>
+  </div>
+ </section>
+</main>
+<footer><a href="/aviso-legal/">Aviso legal</a> · <a href="/privacidad/">Privacidad</a></footer>
+</body></html>

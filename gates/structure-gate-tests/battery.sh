@@ -309,6 +309,15 @@ regla G2b-cromo-para  "$D/contrast-chrome.html" - '{"tipo":"guia","cromo":"para"
 regla G2c-cromo-avisa "$D/contrast-chrome.html" - '{"tipo":"guia"}'                '«Enlace del pie apagado»)"' no
 
 echo
+echo "=========== FRONTERA 7 - un test de respuestas tipo radio es UNA accion (14-dic-2026) ==="
+# Una landing cuyo primer paso es un test de seis <input type=radio> dentro de un <form>, sin boton hasta el ultimo
+# paso, daba «HERO · sin ninguna accion» (SEL_ACC no mira los radios). Ahora cada grupo cuenta como UNA accion de
+# conversion y nunca como primaria. Q1 FALLA con el gate de antes (medido el 14-dic en este arnes); Q1b, el mismo test
+# sin <form>, sigue cayendo: que «ya no acusa» no pueda ser «ya no mira».
+res   Q1-quiz-radios   quiz-radios-landing.html  https://example.test/quiz/x/ '{}' PASA
+regla Q1b-radios-suelt "$D/quiz-radios-sin-form.html" https://example.test/quiz/x/ '{}' 'sin ninguna accion en la primera' si
+
+echo
 echo "=========== FRONTERA 7 - ENLACES: no se exigen paginas que no existen ======"
 # 27-sep-2026 (07-trampas §86). Una web de UNA pagina de contenido, mas sus
 # legales, suspendia «ENLACES · 0 enlaces internos (minimo 2)»: no tenia a donde

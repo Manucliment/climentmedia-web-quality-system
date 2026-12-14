@@ -170,6 +170,15 @@ echo "== LA PAGINA-CONFIGURADOR (6-nov-2026, la excepcion declarada de 08-qa-fin
 espera f23-configurador.html       PASA  ""                      "cinco botones de eleccion y 0 CTA"
 espera f24-acordeon-sin-cta.html   FALLA "CTA en toda la pagina" "un acordeon no es un configurador"
 espera f25-pestanas-sin-cta.html   FALLA "CTA en toda la pagina" "unas pestanas tampoco"
+#   14-dic-2026 � y con respuestas tipo radio: un quiz cuyo primer paso son seis <input type=radio> dentro de un <form>
+#   (el input oculto, la respuesta en su <label>) daba �solo 0 CTA�. f36 FALLA con el gate de antes; f37, el mismo test
+#   sin <form>, sigue cayendo: un grupo de radios suelto no es la conversion.
+espera f36-test-de-radios.html      PASA  ""                      "seis respuestas tipo radio en un form y 0 CTA"
+espera f37-radios-sin-form.html     FALLA "CTA en toda la pagina" "las mismas respuestas sin form, no"
+#   Y una eleccion sin texto visible pero con nombre (tres <button aria-label> con solo un dibujo dentro): f38 FALLA con el
+#   gate de antes; f39, los mismos botones sin aria-label, sigue cayendo.
+espera f38-iconos-con-nombre.html   PASA  ""                      "tres botones con nombre en aria-label y 0 CTA"
+espera f39-iconos-sin-nombre.html   FALLA "CTA en toda la pagina" "los mismos sin nombre, no"
 echo
 echo "== LO QUE SE VE Y LO QUE SE DESPLAZA (14-nov-2026, casos de una tienda Shopify)"
 #   Cada uno, visto en ROJO contra el gate de antes en el servidor (14-nov): f26 PASA, f27 FALLA, f29 FALLA, f30 PASA.
