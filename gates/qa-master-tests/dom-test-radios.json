@@ -1,0 +1,30 @@
+{
+ "_caso": "FRONTERA · un test cuyo primer paso son 6 respuestas tipo radio dentro de un <form> (sintetico, 14-dic-2026): 0 CTA, 0 <button> de eleccion y 6 radios_en_form. Es la pagina-configurador elegida con radios: se anota (EST-06b), no se acusa.",
+ "innerWidth": 1280,
+ "innerHeight": 720,
+ "url": "https://example.test/test/",
+ "http": 200,
+ "titulo": "Test",
+ "hay_main": true,
+ "secciones": 6,
+ "texto_len": 4200,
+ "testigo": {
+  "valido": true,
+  "motivos": []
+ },
+ "screens": 5.3,
+ "blocks": 9,
+ "blocks_over_1screen": 0,
+ "ctas": 0,
+ "buttons_visibles": 0,
+ "max_gap_screens": 1.2,
+ "es_pagina_prosa": false,
+ "filas_cojas": 0,
+ "titulares_huerfanos": 0,
+ "alturas_desiguales": 0,
+ "listas_de_uno": 0,
+ "lcp_ms": 1800,
+ "cls": 0.02,
+ "overflow_horizontal": false,
+ "radios_en_form": 6
+}

@@ -7046,14 +7046,20 @@ sub snippet_js_plantilla {
   const sel = 'a.btn,a.cta,[class*="btn"],[class*="cta"],a[href^="tel:"],a[href^="https://wa.me"],button[type=submit],form';
   const cta = [...main.querySelectorAll(sel)].filter(e => e.getBoundingClientRect().height > 0);
   out.ctas = cta.length;
-  out.buttons_visibles = [...main.querySelectorAll('button:not([disabled])')]
-      .filter(e => e.getBoundingClientRect().height > 0 && (e.innerText.trim() || (e.getAttribute('aria-label') || '').trim())).length;
-  // 14-dic-2026 · un <button> con su nombre en aria-label (una carta, un icono) tambien es una eleccion.
-  // 14-dic-2026 · las respuestas tipo radio de un test dentro de un <form> son la misma interaccion principal que los
-  //  <button> de un configurador (measure-screens.js las cuenta igual desde hoy). Se ven por su <label>.
+  // 14-dic-2026 · EL MISMO RECUENTO QUE measure-screens.js, con sus mismas exclusiones [trap:design-E3]: antes este
+  //  contaba todo <button> con texto (tambien los de un acordeon, unas pestanas o un submit) y measure-screens no, asi
+  //  que una pagina de 0 CTA con un acordeon salia AVISO aqui y FALLA en la puerta. Un boton sin texto cuenta si dice que
+  //  es una eleccion (aria-pressed o role radio/option/checkbox) y tiene aria-label; las respuestas tipo radio, dentro
+  //  de un <form> y vistas por su <label>.
+  const elige = b => b.hasAttribute('aria-pressed') || /^(radio|option|checkbox|menuitemradio)$/.test(b.getAttribute('role') || '');
+  out.buttons_visibles = [...main.querySelectorAll('button:not([disabled])')].filter(b =>
+      b.getBoundingClientRect().height > 0 &&
+      ((b.innerText || '').trim() || (elige(b) && (b.getAttribute('aria-label') || '').trim())) &&
+      !b.hasAttribute('aria-expanded') && b.getAttribute('role') !== 'tab' &&
+      String(b.type || '').toLowerCase() !== 'submit' && !b.closest('nav,header,footer')).length;
   out.radios_en_form = [...main.querySelectorAll('form input[type=radio]:not([disabled])')]
       .map(r => (r.labels && r.labels[0]) || r.closest('label') || r)
-      .filter(e => e.getBoundingClientRect().height > 0).length;
+      .filter(e => e.getBoundingClientRect().height > 0 && !e.closest('nav,header,footer')).length;
 
   // 7-dic-2026 · the CTAs are counted inside <main>, so the last stretch closes where <main>
   // ends, not at doc.scrollHeight: the footer sits outside <main> and is the same on every page.

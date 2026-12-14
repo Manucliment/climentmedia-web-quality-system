@@ -929,6 +929,11 @@ echo "== CASOS FRONTERA · PARECEN defectos y NO lo son"
 espera "cm · 8 de 9 <img> con alt=\"\" DECORATIVO (X3)"     PASA  SEO-10  perl $QA http://cm.example/ --solo seo --cache "$CACHE"
 espera "configurador · 0 CTA y 14 <button> (excepcion)"   PASA  EST-06  perl $QA http://site-c.example/ --solo estructura --dom dom-configurator.json --cache "$CACHE"
 espera "configurador · se anota, no se arregla"           AVISO EST-06b perl $QA http://site-c.example/ --solo estructura --dom dom-configurator.json --cache "$CACHE"
+# 14-dic-2026 · un test de respuestas tipo radio dentro de un <form> es la misma excepcion (radios_en_form, el recuento de
+#   measure-screens.js). Con 6 respuestas y 0 CTA, se anota; con 2 y ningun boton, sigue siendo «CTAs: 0».
+espera "test de 6 radios en un form y 0 CTA (excepcion)"  PASA  EST-06  perl $QA http://site-c.example/ --solo estructura --dom dom-test-radios.json --cache "$CACHE"
+espera "test de radios · se anota, no se arregla"         AVISO EST-06b perl $QA http://site-c.example/ --solo estructura --dom dom-test-radios.json --cache "$CACHE"
+espera "2 radios y ningun boton: no es un configurador"   FALLO EST-06  perl $QA http://site-c.example/ --solo estructura --dom dom-radios-dos.json --cache "$CACHE"
 espera "guia de PROSA de 12,4 pantallas (sospecha)"       PASA  EST-06  perl $QA http://site-c.example/ --solo estructura --dom dom-long-prose.json --cache "$CACHE"
 # 🔴 6-nov-2026 · EL LARGO DE LA PAGINA, CON LA REGLA DE LA PUERTA. measure-screens.js
 #    cambio el 6 fijo por un presupuesto de palabras el 19-ago (6 pantallas + 1 por

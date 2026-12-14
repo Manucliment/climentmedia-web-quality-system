@@ -331,10 +331,15 @@
   //  disabled), y SIN los que el selector de arriba deja fuera a proposito: los conmutadores de un acordeon o un menu
   //  (aria-expanded), las pestanas (role=tab) y los de submit, que ya son CTA. Solo quita el umbral de «>= 2 CTA»: el
   //  tramo sin CTA sigue contando, como en qa-master.
-  //  14-dic-2026: con texto o con nombre en aria-label: una carta o un icono que se eligen no llevan texto visible
-  //  (tres <button aria-label="..."> con solo un <svg> dentro daban «solo 0 CTA»; banco f38 PASA, f39 sin nombre FALLA).
+  //  14-dic-2026: con texto, o sin texto si el boton DICE que es una eleccion: aria-pressed, o role radio/option/checkbox,
+  //  y con su nombre en aria-label (tres cartas que se eligen, <button aria-pressed aria-label> con solo un <svg>, daban
+  //  «solo 0 CTA»). Solo el aria-label no basta: las flechas y los puntos de un carrusel, un «reproducir» o un «cerrar» lo
+  //  llevan y no son la conversion. Banco: f38 PASA; f39 (sin nombre) y f40 (carrusel con aria-label) FALLA.
+  //  Lo que puede romper: un selector que se elige con botones sin texto y sin aria-pressed sigue en «0 CTA».
+  const ELIGE = b => b.hasAttribute('aria-pressed') || /^(radio|option|checkbox|menuitemradio)$/.test(b.getAttribute('role') || '');
   const eleccion = [...main.querySelectorAll('button:not([disabled])')].filter(b =>
-    b.getBoundingClientRect().height > 0 && ((b.innerText || '').trim() || (b.getAttribute('aria-label') || '').trim()) &&
+    b.getBoundingClientRect().height > 0 &&
+    ((b.innerText || '').trim() || (ELIGE(b) && (b.getAttribute('aria-label') || '').trim())) &&
     !b.hasAttribute('aria-expanded') && b.getAttribute('role') !== 'tab' &&
     String(b.type || '').toLowerCase() !== 'submit' && !b.closest('nav,header,footer'));
   // 14-dic-2026 · Y LAS RESPUESTAS TIPO RADIO DE UN TEST. Un quiz que se contesta con <input type=radio> dentro de un
