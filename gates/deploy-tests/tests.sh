@@ -1073,6 +1073,44 @@ else
 fi
 rm -rf "$EA_BLOQUE" "$EA_DIR"
 
+# =============================================================================
+#  LA DIRECCION QUE SIRVE PRODUCCION (15-dic-2026): /terms daba 404, la pagina vive en
+#  /terms.html, y la puerta comparaba la pieza con «Page not found». curl se finge con una tabla.
+# =============================================================================
+RS_BLOQUE="$(mktemp -t rutaserv-XXXXXXXX)"; RS_R="$(mktemp -d -t rutarepo-XXXXXXXX)"
+A4=$(grep -n '^# >>> ruta-servida' "$PUERTA" | head -1 | cut -d: -f1)
+B4=$(grep -n '^nav_corre()' "$PUERTA" | head -1 | cut -d: -f1)
+C4=$(awk -v d="${B4:-0}" 'NR>d && /^}/ { print NR; exit }' "$PUERTA")
+if [ -z "${A4:-}" ] || [ -z "${B4:-}" ] || [ -z "${C4:-}" ] || [ "$A4" -ge "$B4" ]; then
+  ko=$((ko+1)); echo "  MAL   no encuentro el bloque ruta-servida en $PUERTA (marcas movidas o borradas)"
+else
+  sed -n "${A4},${C4}p" "$PUERTA" > "$RS_BLOQUE"
+  mkdir -p "$RS_R/repo/sub" "$RS_R/o"; : > "$RS_R/repo/terms.html"; : > "$RS_R/repo/nueva.html"; : > "$RS_R/repo/contact.html"; : > "$RS_R/repo/caida.html"
+  rs_caso() { # nombre · NAV_ENV · ruta · la URL que TIENE que medirse · 1 si lleva la nota
+    local got nota
+    rm -f "$RS_R"/o/*
+    ( REPO="$RS_R/repo"; SITIO="https://x.test/"; NAV_ENV="$2"; NAV_PARALELO=2; NAV_CFG=""; MARCA_CFG=""; BOTONES_CFG=""
+      . "$RS_BLOQUE"
+      curl() { case "${!#}" in */terms|*/nueva|*/nueva.html|*/sin-fichero) printf 404 ;; */caida) printf 503 ;; *) printf 200 ;; esac; }
+      nav_mide() { echo "URL $2" > "$1"; }
+      printf '1 %s structure-gate.js 1298 720 c\n2 %s mobile-gate.js 390 844 c\n' "$3" "$3" > "$RS_R/lista"
+      nav_corre "$RS_R/o" "$RS_R/lista" )
+    got="$(grep -h '^URL ' "$RS_R"/o/1.out "$RS_R"/o/2.out 2>/dev/null | sort -u | tr '\n' ' ')"; nota="$(grep -hc '^NAV-NOTA: medida en ' "$RS_R"/o/2.out 2>/dev/null)"
+    if [ "$got" = "URL $4 " ] && [ "${nota:-0}" = "$5" ]; then ok=$((ok+1)); printf '  PASA  %s\n' "$1"
+    else ko=$((ko+1)); printf '  MAL   %s\n        sale: %s(nota %s)\n' "$1" "$got" "$nota"; fi
+  }
+  # 🔴 EL CASO: produccion solo tiene /terms.html. Se mide ahi, y se dice.
+  rs_caso "ruta: /terms da 404 y /terms.html 200: se mide /terms.html, con su nota" "" /terms "https://x.test/terms.html" 1
+  # LOS ROJOS: lo que no es ese caso no cambia de direccion
+  rs_caso "ruta: el candidato no pregunta a produccion" "GATE_CANDIDATO=a " /terms "https://x.test/terms" 0
+  rs_caso "ruta: una pagina nueva (404 en las dos) se queda" "" /nueva "https://x.test/nueva" 0
+  rs_caso "ruta: un host con URLs limpias se queda" "" /contact "https://x.test/contact" 0
+  rs_caso "ruta: un 503 no es un 404" "" /caida "https://x.test/caida" 0
+  rs_caso "ruta: sin fichero en el arbol no se inventa un .html" "" /sin-fichero "https://x.test/sin-fichero" 0
+  rs_caso "ruta: una carpeta (con barra) no se pregunta" "" /sub/ "https://x.test/sub/" 0
+fi
+rm -rf "$RS_BLOQUE" "$RS_R"
+
 rm -f "$TMP" "$VACIO" "$ANT" "$RET"
 echo
 printf '  %d bien · %d mal\n' "$ok" "$ko"

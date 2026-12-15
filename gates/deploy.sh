@@ -1142,12 +1142,35 @@ nav_lee() {      # <fichero> <gate> <ruta> <ancho> -> imprime la linea; NAV_R = 
   return 0
 }
 
+# >>> ruta-servida · la direccion que de verdad sirve PRODUCCION (deploy-tests/tests.sh ejecuta estos bytes)
+# 🔴 15-dic-2026 · /terms ERA LA PAGINA DE ERROR. El candidato sirve `otra.html` en /otra, y con
+#    esa ruta se media tambien produccion. Un host sin URLs limpias solo la tiene en /otra.html:
+#    /terms daba 404 y la puerta media «Page not found» con el ancho cuadrando, en el «igual en
+#    produccion» de D-057 (todo salia NUEVO, o igual sin serlo) y en el paso 6, despues de subir.
+#    Solo se cambia con las tres cosas: la ruta da 404, el fichero .html esta en el arbol y su
+#    .html da 200. Una pagina nueva (404 en las dos), un 5xx o un muro se quedan como estaban.
+ruta_servida() {   # <ruta> -> la misma, o <ruta>.html
+  local r="$1"
+  case "$r" in */|*.html) printf '%s\n' "$r"; return 0 ;; esac
+  if [ -f "$REPO/${r#/}.html" ] \
+     && [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 "${SITIO%/}$r" 2>/dev/null)" = 404 ] \
+     && [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 "${SITIO%/}$r.html" 2>/dev/null)" = 200 ]; then
+    r="$r.html"
+  fi
+  printf '%s\n' "$r"
+}
+# <<< ruta-servida
+
 nav_corre() {    # <dir> <lista: n ruta gate ancho alto conCfg>  -> mide en paralelo, cada una en <dir>/<n>.out
-  local n r g w h c
+  local n r g w h c rp rs rant=""
   while read -r n r g w h c; do
     # `wait -n` es de bash 4.3; sin el (bash 3 de macOS) se espera a todas: mas lento, igual de correcto
     while [ "$(jobs -rp | wc -l)" -ge "$NAV_PARALELO" ]; do wait -n 2>/dev/null || wait; done
-    nav_mide "$1/$n.out" "${SITIO%/}$r" "$g" "$w" "$h" "$( [ "$c" = c ] && printf '%s' "$NAV_CFG"; [ "$c" = m ] && printf '%s' "$MARCA_CFG"; [ "$c" = b ] && printf '%s' "$BOTONES_CFG" )" &
+    # el candidato resuelve la ruta en el disco; en produccion, la direccion que existe (una pregunta por ruta)
+    rp="$r"
+    if [ -z "$NAV_ENV" ]; then [ "$r" = "$rant" ] || { rs="$(ruta_servida "$r")"; rant="$r"; }; rp="$rs"; fi
+    { nav_mide "$1/$n.out" "${SITIO%/}$rp" "$g" "$w" "$h" "$( [ "$c" = c ] && printf '%s' "$NAV_CFG"; [ "$c" = m ] && printf '%s' "$MARCA_CFG"; [ "$c" = b ] && printf '%s' "$BOTONES_CFG" )"
+      [ "$rp" = "$r" ] || echo "NAV-NOTA: medida en $rp, que es donde se sirve ($r da 404)" >> "$1/$n.out"; } &
   done < "$2"
   wait
 }
