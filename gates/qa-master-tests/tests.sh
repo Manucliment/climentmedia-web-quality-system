@@ -3310,6 +3310,16 @@ espera "MED-09 · «durante 2 años», PASA"                  PASA  MED-09 \
        perl $QA https://climentmedia.com --repo fixtures-lenses/med-plazo-anos --candidato --una-sola --solo medicion --sin-recibo
 espera "MED-09 · «três meses», PASA"                      PASA  MED-09 \
        perl $QA https://climentmedia.com --repo fixtures-lenses/med-plazo-tres-meses --candidato --una-sola --solo medicion --sin-recibo
+# 🔴 17-dic-2026 · BORRAR EN ESPAÑOL. «los borramos a los 12 meses de tu ultima consulta», en el aviso legal
+#    que enlaza el formulario (la politica, sin plazo), salia «sin plazo»: ningun verbo de borrar en español.
+#    Visto en ROJO antes. Los negativos: borrar sin plazo, y el derecho a pedir el borrado con su «1 mes»
+#    (este pasa a PASA si se apaga la barrera de la peticion: visto).
+espera "MED-09 · «los borramos a los 12 meses», PASA"     PASA  MED-09 \
+       perl $QA https://climentmedia.com --repo fixtures-lenses/med-plazo-es-borrar --candidato --una-sola --solo medicion --sin-recibo
+espera "MED-09 · borrar sin plazo, FALLO"                 FALLO MED-09 \
+       perl $QA https://climentmedia.com --repo fixtures-lenses/med-plazo-es-borrar-sin-plazo --candidato --una-sola --solo medicion --sin-recibo
+espera "MED-09 · «pedirnos que eliminemos… en 1 mes», FALLO" FALLO MED-09 \
+       perl $QA https://climentmedia.com --repo fixtures-lenses/med-plazo-es-borrar-derecho --candidato --una-sola --solo medicion --sin-recibo
 # 🔴 9-nov-2026 · LOS DIAS. Un plazo real de 30 dias tuvo que escribirse «30 days (about one month)»
 #    para pasar. Los siete primeros, vistos en ROJO contra el gate anterior; el primero lleva la frase real.
 for par in "med-dias-ingles-real|«kept for 30 days», la frase real" "med-dias-es|«durante 30 días»" \

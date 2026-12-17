@@ -5976,9 +5976,36 @@ sub lente_medicion {
             }
         }
         pos($pol2) = undef;
+        # 17-dic-2026 · BORRAR EN ESPAÑOL. El neerlandes ya valia con «gewist» y «verwijderd», pero en español
+        #    ningun verbo de borrar: «los borramos a los 12 meses de tu ultima consulta» salia «sin plazo», y
+        #    es un plazo con su borrado, justo lo que pide el umbral. Pero «borrar», «eliminar» y «suprimir»
+        #    salen en una politica sobre todo en los derechos («puedes pedirnos que eliminemos tus datos y te
+        #    respondemos en un mes»): ese mes es lo que tardas en contestar. Asi que van con barrera propia,
+        #    como los dias: fuera si el tramo trae una respuesta, una peticion o un derecho, o algo ajeno.
+        #    Fixtures med-plazo-es-borrar (PASA, visto en ROJO antes), -sin-plazo y -derecho (FALLO).
+        my $BORRA   = qr/\b(?:borr|elimin|suprim)\w*/i;
+        my $PIDE    = qr/derecho|solicit|\bped(?:ir|irnos|ido)|p\S{1,8}denos|puedes|podr\S{1,4}s/i;
+        my $plazo_borra = 0;
+        BORRA: for my $re (qr/$BORRA[^.]{0,80}?\b(?:$NUM)\b\s*(?:$UNID)\b/, qr/\b(?:$NUM)\b\s*(?:$UNID)\b[^.]{0,80}?$BORRA/) {
+            pos($pol2) = 0;
+            while ($pol2 =~ /$re/g) {
+                my ($ini, $fin) = ($-[0], $+[0]);
+                my $tramo = substr($pol2, $ini, $fin - $ini);
+                my $antes = substr($pol2, $ini > 60 ? $ini - 60 : 0, $ini > 60 ? 60 : $ini);
+                $antes =~ s/.*\.//s;
+                if ($tramo =~ $RESPUESTA || $tramo =~ $PIDE || $tramo =~ $AJENO
+                    || $antes =~ $PIDE || $antes =~ $AJENO) {
+                    pos($pol2) = $ini + 1;
+                    next;
+                }
+                $plazo_borra = 1;
+                last BORRA;
+            }
+        }
+        pos($pol2) = undef;
         ($pol2 =~ /($DISP)[^.]{0,80}\b(?:$NUM|$NUM_NL)\b\s*($UNID)\b/i
          || $pol2 =~ /\b(?:$NUM|$NUM_NL)\b\s*($UNID)\b[^.]{0,80}($DISP)/i
-         || $plazo_dias)
+         || $plazo_dias || $plazo_borra)
           ? pasa(lente=>'MEDICION', id=>'MED-09', titulo=>'plazo de conservacion declarado')
           : fallo(lente=>'MEDICION', id=>'MED-09', titulo=>'sin plazo de conservacion de los datos del formulario',
                   umbral=>'un plazo escrito, en dias, meses o años, y un borrado que lo cumpla',
