@@ -734,7 +734,17 @@ const mediana = a => { if (!a.length) return null; const s = [...a].sort((x, y) 
 //    la maqueta, no una suposicion sobre la longitud.
 //    (la funcion enCeldaDeRejilla vive junto a contenedor2D, que es de donde
 //    sale su criterio.)
-const lectura = cpls.filter(c => c.tag === 'P' && c.len >= 200 && !c.enCelda).map(c => c.cpl);
+// 🔴 19-dic-2026 · UN PARRAFO DE LECTURA SE CUENTA EN LINEAS, NO EN CARACTERES. Los 200 caracteres son un filtro de la
+//    MUESTRA (que la mediana salga de parrafos que de verdad llenan lineas), no una exigencia de contenido. A 1200 px, 200
+//    caracteres son ~3 lineas; a 390 son ~5, y la nota de diseno (p7, «se escanea») pide que ningun parrafo pase de 6
+//    lineas a 390. Entre las dos reglas quedaba un hueco de 200 a ~250 caracteres: oliverservices partio 13 muros por una
+//    frase y la pagina cayo a menos de 3 parrafos «de lectura» y dio 4 FALLA (aviso de cpl + otro aviso), 7-dic.
+//    Ahora cuenta tambien un parrafo con su linea REAL medida (cplReal) que llega a su tercera linea (len > 2 x cpl): a
+//    390, unos 100 caracteres, asi que un parrafo de 3 lineas (lo que pide oliverservices, TXT-05) cuenta. A 1200 no
+//    cambia nada (3 lineas ya son ~200). cplReal mide la primera linea entera; con 2 lineas el parrafo es una entradilla y
+//    sigue sin contar. Casos: lectura-movil-4-lineas (cuenta a 390, no a 1200) y lectura-movil-2-lineas (no cuenta).
+const esLectura = c => c.tag === 'P' && !c.enCelda && (c.len >= 200 || (c.metodo === 'linea real' && c.len > 2 * c.cpl));
+const lectura = cpls.filter(esLectura).map(c => c.cpl);
 const cplMediana = mediana(lectura);
 const cplMalos = cpls.filter(c => c.cpl > 80).sort((a, b) => b.cpl - a.cpl);
 
@@ -1551,7 +1561,7 @@ if (cplMediana !== null && lectura.length >= 3 && (cplMediana > 90 || (!MOVIL &&
 // `legal` se queda en `lectura:true` a proposito: una politica de privacidad
 // SI es prosa larga, y si no tiene parrafos de lectura es que esta a medias.
 if (PERFIL.lectura !== false && lectura.length < 3)
-  avisos.push(`mediana de cpl NO calculada: ${lectura.length} parrafo(s) de lectura (>=200 caracteres), ` +
+  avisos.push(`mediana de cpl NO calculada: ${lectura.length} parrafo(s) de lectura (>=200 caracteres, o 3 lineas reales en pantalla), ` +
               `hacen falta 3. El techo de 80 cpl si se ha medido, sobre ${cpls.length} bloque(s) de texto` +
               (cpls.length === 0
                  ? ' — es decir, sobre NINGUNO: la pagina no ha superado la medida de H3, se la ha esquivado entera'

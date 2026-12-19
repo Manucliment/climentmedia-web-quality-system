@@ -303,6 +303,26 @@ regla(){
 }
 
 echo
+echo "=========== LECTURA EN LINEAS, NO EN CARACTERES (19-dic-2026) ==="
+# oliverservices partio sus muros para la p7 de nota-diseno (nada de mas de 6 lineas a 390) y la pagina se quedo sin
+# 3 parrafos de 200 caracteres: aviso «NO calculada» y FALLA. Un parrafo de 3 lineas reales ya da muestra.
+# `regla390` es `regla` a 390 px reales (run-gate-390.sh).
+regla390(){
+  local id="$1" f="$2" conf="$3" patron="$4" esp="$5"
+  local j; j=$("$D/run-gate-390.sh" "$id" "$f" - "$conf" 2>/dev/null)
+  if ! printf '%s' "$j" | grep -q '"innerWidth": 390'; then
+    MAL=$((MAL+1)); printf "  REVISAR %-16s el gate no ha corrido a 390 (innerWidth)\n" "$id"; return
+  fi
+  local n; n=$(printf '%s' "$j" | grep -F -c -- "$patron")
+  local hay=no; [ "${n:-0}" -gt 0 ] && hay=si
+  if [ "$hay" = "$esp" ]; then OK=$((OK+1)); printf "  OK      %-16s «%s»=%s (esperado %s)\n" "$id" "$patron" "$hay" "$esp";
+  else MAL=$((MAL+1)); printf "  REVISAR %-16s «%s»=%s y se esperaba %s\n" "$id" "$patron" "$hay" "$esp"; fi
+}
+regla390 L1-4lin-390   "$D/lectura-movil-4-lineas.html" '{"tipo":"servicio","ruta":"/x/"}' 'mediana de cpl NO calculada' no
+regla390 L2-2lin-390   "$D/lectura-movil-2-lineas.html" '{"tipo":"servicio","ruta":"/x/"}' 'mediana de cpl NO calculada' si
+regla    L3-4lin-1200  "$D/lectura-movil-4-lineas.html" - '{"tipo":"servicio","ruta":"/x/"}' 'mediana de cpl NO calculada' si
+
+echo
 echo "=========== CONTRASTE DEL CROMO: AVISO hasta cromo:\"para\" (6-nov-2026) ==="
 # En fallos el mensaje acaba en «…»)" ; como aviso sigue con « · solo avisa hasta…».
 regla G2b-cromo-para  "$D/contrast-chrome.html" - '{"tipo":"guia","cromo":"para"}' '«Enlace del pie apagado»)"' si
