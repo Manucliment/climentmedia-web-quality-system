@@ -385,7 +385,7 @@ function convierte (el) {
   // de marca interno, una guia de estilo -- y eso NO se infiere: LO DECLARA la
   // pagina con `data-tipo="recurso"`. Declaracion explicita antes que
   // inferencia, igual que con el resto de `data-tipo`.
-  const SIN_CTA_OBLIGATORIO = ['legal', 'gracias', 'recurso'];
+  const SIN_CTA_OBLIGATORIO = ['legal', 'gracias', 'recurso', 'copiar', 'copy'];  // copiar: 19-dic-2026, un bloque de texto para copiar y su boton (page-types.tsv)
   const exigeCTA = !SIN_CTA_OBLIGATORIO.includes(tipo);
   // Los tipos `hero:true` de structure-gate.js: su hero CONVIERTE, no enlaza (09 §3).
   // `empleo` (hero:'accion'), hub, guia, contacto, nosotros y `otro` piden una

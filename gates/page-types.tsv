@@ -48,3 +48,4 @@ checkout|pago|-|CheckoutPage|-|-|Product FAQPage|-|noindex|
 faq|preguntas|-|FAQPage|FAQPage|BreadcrumbList|Product|-|index|every question in the markup is on the page, word for word
 busqueda|search resultados|-|SearchResultsPage|-|-|Product FAQPage|-|noindex|the page the SearchAction of the home leads to
 perfil|autor profile|-|ProfilePage|Person/Organization|-|Product|-|index|
+copiar|copy|-|WebPage|-|BreadcrumbList|Product FAQPage|-|libre|one block of text to copy and paste into an AI assistant, and the button that copies it: its sections are not judged, the block is (structure-gate COPIAR)

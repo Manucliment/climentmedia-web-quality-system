@@ -56,6 +56,7 @@ sections are not, until four pages of other businesses are measured for each, th
 | `busqueda` | search, resultados | **not measured** | SearchResultsPage | **no** | nothing |
 | `perfil` | autor, profile | **not measured** | ProfilePage | yes | `Person` or `Organization` |
 | `envios` | devoluciones, garantia, politica-tienda, shipping, returns | **not measured** | WebPage | yes | `BreadcrumbList`; the policy itself on the `Organization` is recommended, not required |
+| `copiar` | copy | **not measured** | WebPage | free | nothing (`BreadcrumbList` recommended) |
 
 **PLP and PCP, the difference.** A PLP is the grid of products with filters and sort (one category
 or a search of the catalogue). A PCP is the parent category above them: it lists subcategories, often
@@ -79,6 +80,7 @@ when it lists what the page shows.
 | `plp` / `pcp` | products only as items of the `ItemList`, never loose `Product` nodes (Google's product markup is for one product, not a list); filter and sort URLs are not indexed; page 2 of a series is its own canonical, never page 1 |
 | `envios` | a shop's shipping, warranty and returns page. **It is not a `legal` page:** a legal page is prose with no buttons, and this one answers the last objection before buying, so it carries its way back to the catalogue or to the lead. The return and shipping policy go in the markup once, on the `Organization` (`hasMerchantReturnPolicy`, `hasShippingService`), and on this page the days of the return window in the markup are days the page shows (PT-06). What Google requires, checked at the source on 6-nov-2026: a return policy with `applicableCountry` and `returnPolicyCategory`, or only `merchantReturnLink`; with a finite window, `merchantReturnDays`; a shipping policy with its `shippingConditions` (PT-05) |
 | `faq` | each `Question` in the markup is on the page; Google no longer shows FAQ results to anyone (7-may-2026), so this is description, not a win |
+| `copiar` | a page whose content is one block of text to copy and paste into an AI assistant, and the button that copies it (a brief, a prompt, a checklist). It has no sections to judge, so `structure-gate` does not ask it for variety, a hero action, a closing call or body links; in exchange it asks that the block is really there: a `pre`, a `textarea` or an element marked `data-copiar`, with at least 300 characters, and a button. Declaring `copiar` on a page without that block fails (`COPIAR ·`), so the type cannot be used to skip the layout rules |
 | `contacto` / `nosotros` | the `Organization` is the same one as the home's (same `@id`), not a second copy that drifts |
 | `carrito`, `checkout`, `busqueda`, `gracias` | `noindex`: they have nothing to rank and spend crawl; no rich markup |
 | `404` | status 404, not a 200 with "not found" (`receipt EST-03` checks the host) |

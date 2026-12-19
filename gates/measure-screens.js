@@ -322,7 +322,7 @@
   const rutaMin = location.pathname.toLowerCase();
   const tipoPagina = mainTipo || (/legal|privac|cookie|condi|terms|mentions|aviso/.test(rutaMin) ? "legal"
     : /gracias|merci|thanks|bedankt/.test(rutaMin) ? "gracias" : "");
-  const exigeCTA = !["legal", "gracias", "recurso"].includes(tipoPagina);
+  const exigeCTA = !["legal", "gracias", "recurso", "copiar", "copy"].includes(tipoPagina);  // copiar: 19-dic-2026, como en mobile-gate
   if (exigeCTA && peorPx > vh * 2.5) fallos.push(`se recorren ${(peorPx / vh).toFixed(1)} pantallas seguidas sin un solo CTA (limite 2,5)`);
   // 🔴 6-nov-2026 · LA PAGINA-CONFIGURADOR, la unica excepcion declarada de 08-qa-final, que qa-master ya aplicaba
   //  (EST-06b) y este gate no [trap:design-E3]. Su interaccion principal son <button> que pinta su JS -elegir la forma,

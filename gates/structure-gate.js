@@ -127,7 +127,7 @@ const ANATOMIA = {
 const ANATOMIA_SIN = ['legal', '404'];
 const ANATOMIA_ALIAS = { producto: 'ficha', quiz: 'landing', portada: 'home', zona: 'ciudad', pdp: 'ficha', blog: 'guia', articulo: 'guia', contact: 'contacto', 'thank-you': 'gracias', about: 'nosotros', careers: 'empleo' };
 /* Validos en page-types.tsv y sin anatomia medida (09 §2): se aceptan y se dice */
-const TIPOS_SIN_MEDIR = ['envios', 'devoluciones', 'garantia', 'politica-tienda', 'shipping', 'returns', 'plp', 'listado', 'categoria', 'pcp', 'categoria-padre', 'carrito', 'cart', 'checkout', 'pago', 'faq', 'preguntas', 'busqueda', 'search', 'resultados', 'perfil', 'autor', 'profile'];
+const TIPOS_SIN_MEDIR = ['envios', 'devoluciones', 'garantia', 'politica-tienda', 'shipping', 'returns', 'plp', 'listado', 'categoria', 'pcp', 'categoria-padre', 'carrito', 'cart', 'checkout', 'pago', 'faq', 'preguntas', 'busqueda', 'search', 'resultados', 'perfil', 'autor', 'profile', 'copiar', 'copy'];
 /* >>> FIN-ANATOMIA-GENERADA <<< */
 
 /* Perfil por tipo. `estructura:false` = la pagina puede ser prosa legitimamente.
@@ -221,6 +221,12 @@ const PERFIL = {
   gracias:     { estructura:false, minPrim:2, minEnlaces:0, cierre:true,  hero:false, lectura:false },
   legal:       { estructura:false, minPrim:0, minEnlaces:0, cierre:false, hero:false, lectura:true  },
   '404':       { estructura:false, minPrim:0, minEnlaces:3, cierre:false, hero:false, lectura:false },
+  // 19-dic-2026 · `copiar` (alias `copy`): una pagina cuyo contenido es UN bloque de texto para copiar y pegar
+  //    en un asistente de IA, y el boton que lo copia. No tiene secciones que juzgar: pedirle variedad, accion en
+  //    el hero, cierre o enlaces de cuerpo es pedirle que invente una pagina (trap design-E4). A cambio, E6b le
+  //    exige el bloque y el boton: sin ellos, declarar `copiar` seria una forma de saltarse la maqueta.
+  copiar:      { estructura:false, minPrim:0, minEnlaces:0, cierre:false, hero:false, lectura:false },
+  copy:        { estructura:false, minPrim:0, minEnlaces:0, cierre:false, hero:false, lectura:false },
 }[ANATOMIA_ALIAS[TIPO] || TIPO] || { estructura:true, minPrim:4, minEnlaces:3, cierre:true, hero:true, lectura:true };
 
 /* ---------------------------------------------------------------------------
@@ -1497,6 +1503,20 @@ if (rolesFaltan.length)
 if (TIPO_RARO)
   fallos.push(`ANATOMIA · data-tipo="${TIPO_RARO}" no esta en la tabla (gates/anatomy.tsv): ` +
               `no se ha comprobado NINGUNA anatomia`);
+/* --- E6b · una pagina «copiar» tiene que llevar lo que la hace serlo -------
+ * 19-dic-2026 · su perfil la libra de VARIEDAD, HERO, CIERRE y ENLACES. Sin esta
+ * comprobacion, escribir data-tipo="copiar" en cualquier pagina apagaria esas
+ * reglas. Se pide el bloque (pre, textarea o [data-copiar], >= 300 caracteres)
+ * y un boton para copiarlo. */
+if ((ANATOMIA_ALIAS[TIPO] || TIPO) === 'copiar' || TIPO === 'copy') {
+  const bloquesCopia = [...document.querySelectorAll('pre, textarea, [data-copiar]')]
+    .filter(e => ((e.value !== undefined && e.tagName === 'TEXTAREA' ? e.value : e.textContent) || '').trim().length >= 300);
+  const botonCopia = document.querySelector('button, [role="button"]');
+  if (!bloquesCopia.length || !botonCopia)
+    fallos.push(`COPIAR · data-tipo="${TIPO}" sin ` + (!bloquesCopia.length ? 'un bloque de texto para copiar (pre, textarea o [data-copiar] con >= 300 caracteres)' : '') +
+                (!bloquesCopia.length && !botonCopia ? ' ni ' : '') + (!botonCopia ? 'un boton para copiarlo' : '') +
+                `: el tipo libra de la maqueta solo a la pagina que es eso`);
+}
 /* 🔴 26-sep-2026 · este mensaje decia «obligatorio en las 11 anatomias», escrito
  * a mano, y era falso: `cierre` lo piden 9 de 11 (contacto y landing no lo
  * llevan a proposito). Ahora se cuenta de la tabla incrustada, que es la que el

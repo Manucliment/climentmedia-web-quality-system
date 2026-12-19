@@ -429,6 +429,23 @@ regla T-alias-guion     "$(tipo_fx politica-tienda)" $TB '{}' 'sin anatomia medi
 regla T-servicio-medido "$(tipo_fx servicio)"        $TB '{}' 'sin anatomia medida' no
 
 echo
+
+echo
+echo "=========== COPIAR · una pagina que es un bloque de texto para pegar en una IA (19-dic-2026) ==="
+# Una pagina /copy/ es un bloque largo de texto y un boton de copiar: sin rejilla, sin lista, sin cierre. Antes de
+# este dia ningun data-tipo le encajaba: con uno inventado salia ANATOMIA (no esta en la tabla), y con cualquiera de los
+# que hay, VARIEDAD, HERO y ENLACES. `copiar` (alias `copy`) la libra de esas reglas y a cambio le exige el bloque y el
+# boton (E6b), para que el tipo no sirva para saltarse la maqueta en una pagina que no es eso.
+#   K1 la pagina real, declarada en <main>          -> PASA   (FALLA contra el gate anterior: visto en rojo)
+#   K2 lo dice: sin anatomia medida                  -> si
+#   K3 la misma pagina medida como guia              -> FALLA  (el tipo no cambia lo que mide una guia)
+#   K4 una pagina sin bloque que se declara copiar   -> COPIAR · si   (cierra la puerta trasera)
+#   K5 el alias `copy` es valido                     -> «no esta en la tabla» no
+res   K1-copiar        copy-page.html  https://ejemplo.test/agents/kit/copy/  '{}'                PASA
+regla K2-copiar-dice   "$D/copy-page.html" https://ejemplo.test/agents/kit/copy/ '{}'           'sin anatomia medida' si
+res   K3-copiar-guia   copy-page.html  https://ejemplo.test/agents/kit/copy/  '{"tipo":"guia"}'   FALLA
+regla K4-copiar-vacia  "$(tipo_fx copiar)" $TB '{}'                                             'COPIAR ·'            si
+regla K5-copy-alias    "$(tipo_fx copy)"   $TB '{}'                                             'no esta en la tabla' no
 echo "=========== ESCALA · la letra de un dibujo SVG se cuenta como se PINTA (30-nov-2026) ==="
 # The census read getComputedStyle, which gives an SVG <text> its font-size WITHOUT the viewBox scale. A guide drew at
 # 17,7 / 18,9 / 24,8 px at 1298 and the census counted 15 / 16 / 21: it saw blind jumps that are never painted, and missed

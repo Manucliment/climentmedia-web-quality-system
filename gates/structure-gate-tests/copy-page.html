@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copy this brief into your AI assistant</title>
+<style>
+  body { margin: 0; font: 18px/1.6 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+  main { max-width: 46rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 1rem; }
+  .intro { max-width: 38rem; }
+  .copy-box { margin-top: 1.5rem; border: 1px solid #c8c8c8; border-radius: 8px; background: #f6f6f4; }
+  .copy-box header { display: flex; justify-content: space-between; align-items: center; padding: .6rem 1rem; border-bottom: 1px solid #c8c8c8; }
+  .copy-box button { font: inherit; padding: .4rem 1rem; border: 0; border-radius: 6px; background: #1d4ed8; color: #fff; cursor: pointer; }
+  pre { margin: 0; padding: 1rem; white-space: pre-wrap; font: 15px/1.55 ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<main data-tipo="copiar">
+  <section>
+    <h1>Copy this brief into your AI assistant</h1>
+    <p class="intro">This page holds one block of text and nothing else. Press the button, paste the text into the assistant you use, and it will run the audit step by step on the page you give it.</p>
+  </section>
+  <section class="copy-box">
+    <header><strong>Audit brief</strong><button type="button" id="copiar">Copy the text</button></header>
+<pre id="texto">You are auditing one web page. Work in this order and do not skip a step.
+
+1. Read the page as a first-time visitor on a phone. Write in one sentence what the page offers and who it is for. If you cannot, say so: that is the first finding.
+
+2. List every call to action on the page, in the order a visitor meets them. For each one, write where it leads and whether that place is the one the visitor expects.
+
+3. Measure the first screen. Write which elements are visible without scrolling at a width of 390 pixels, and whether the main action is among them.
+
+4. Read every heading in order, without the text under them. Write whether the headings alone tell the story of the page. Mark the ones that only make sense with the text under them.
+
+5. Look for claims. Write every number, promise or comparison the page makes, and next to each one the proof the page gives for it, or "no proof on the page".
+
+6. Check the form, if there is one. Count its fields, write which ones are required, and say whether the page explains what happens after sending it.
+
+7. Check the page as a machine reads it: the title, the description, the main heading, and whether the structured data names the business, the page type and the breadcrumb.
+
+8. Write the three changes that would move the most visitors to the main action, each with the step above that found it. Do not propose a redesign: propose changes a person can make in one afternoon.
+
+Answer with the eight steps as numbered sections, and keep every finding tied to something you can point at on the page.</pre>
+  </section>
+</main>
+<script>
+  document.getElementById('copiar').addEventListener('click', function () {
+    navigator.clipboard && navigator.clipboard.writeText(document.getElementById('texto').textContent);
+  });
+</script>
+</body>
+</html>
