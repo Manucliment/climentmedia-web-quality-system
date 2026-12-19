@@ -318,9 +318,14 @@ regla390(){
   if [ "$hay" = "$esp" ]; then OK=$((OK+1)); printf "  OK      %-16s «%s»=%s (esperado %s)\n" "$id" "$patron" "$hay" "$esp";
   else MAL=$((MAL+1)); printf "  REVISAR %-16s «%s»=%s y se esperaba %s\n" "$id" "$patron" "$hay" "$esp"; fi
 }
+# 19-dic, tarde: y en ordenador, un parrafo de 3 lineas a 390 tiene ~1,5 (AL-PARRAFOS de oliverservices). Cuenta todo
+# parrafo con una linea entera medida (cplReal); no cuenta lo que no llega a medirse (frases de menos de 90 caracteres).
 regla390 L1-4lin-390   "$D/lectura-movil-4-lineas.html" '{"tipo":"servicio","ruta":"/x/"}' 'mediana de cpl NO calculada' no
-regla390 L2-2lin-390   "$D/lectura-movil-2-lineas.html" '{"tipo":"servicio","ruta":"/x/"}' 'mediana de cpl NO calculada' si
-regla    L3-4lin-1200  "$D/lectura-movil-4-lineas.html" - '{"tipo":"servicio","ruta":"/x/"}' 'mediana de cpl NO calculada' si
+regla390 L2-2lin-390   "$D/lectura-movil-2-lineas.html" '{"tipo":"servicio","ruta":"/x/"}' 'mediana de cpl NO calculada' no
+regla    L3-4lin-1200  "$D/lectura-movil-4-lineas.html" - '{"tipo":"servicio","ruta":"/x/"}' 'mediana de cpl NO calculada' no
+regla    L4-2lin-1200  "$D/lectura-movil-2-lineas.html" - '{"tipo":"servicio","ruta":"/x/"}' 'mediana de cpl NO calculada' no
+regla390 L5-sueltas-390 "$D/lectura-frases-sueltas.html" '{"tipo":"servicio","ruta":"/x/"}' 'mediana de cpl NO calculada' si
+regla    L6-sueltas-1200 "$D/lectura-frases-sueltas.html" - '{"tipo":"servicio","ruta":"/x/"}' 'mediana de cpl NO calculada' si
 
 echo
 echo "=========== CONTRASTE DEL CROMO: AVISO hasta cromo:\"para\" (6-nov-2026) ==="
