@@ -266,6 +266,7 @@ sub d57_nav_lee {
 my @D57_FALTA = (
     qr/^ENLACES · # enlace\(s\) internos de CUERPO/,   # structure-gate: minimo de enlaces
     qr/^solo # CTA en toda la pagina/,                 # measure-screens: minimo de CTA
+    qr/^VARIEDAD · # primitivas distintas/,          # structure-gate: minimo de primitivas (22-dic)
 );
 sub d57_falta { my ($h) = @_; return scalar grep { $h =~ $_ } @D57_FALTA }
 sub d57_huella {
@@ -274,6 +275,11 @@ sub d57_huella {
     $n =~ tr/,/./ if defined $n;
     (my $h = $m) =~ s/\d+(?:[.,]\d+)?/#/g;
     $h =~ s/\s+/ /g; $h =~ s/^\s+|\s+$//g;
+    # 22-dic-2026 · VARIEDAD lleva la lista de primitivas y el tipo dentro del mensaje: una
+    # primitiva mas cambiaba la huella y el candidato salia NUEVO (una categoria a 1298, 22-dic:
+    # 3 [hero, par-alterno, lista-estructurada] frente a 2 [hero, par-alterno]). La huella es
+    # solo el nombre de la regla y lo que cuenta; el numero se compara como lo que falta.
+    $h =~ s/^(VARIEDAD · # primitivas distintas)\b.*/$1/;
     return (substr($h, 0, 60), $n);
 }
 sub d57_nombra_pagina {

@@ -714,6 +714,17 @@ nav57 "ENLACES: igual que en produccion: D-057"             0 "D057-NAV: 1 D-057
 nav57 "ENLACES: 0 donde produccion tiene 1 es peor: PARA"   1 "D057-NAV: 1 PARA"   "$F_EN" $S1 /servicios/ "$(jc "$EN0")" "$(jp "$EN1")"
 nav57 "«solo N CTA»: 1 donde produccion tiene 0: D-057"     0 "D057-NAV: 1 D-057"  '| 2 | `measure-screens`, `/servicios/` | m | pendiente | 17-dic | x |\n' measure-screens.js /servicios/ "$(jc '"solo 1 CTA en toda la pagina"')" "$(jp '"solo 0 CTA en toda la pagina"')"
 nav57 "«solo N CTA»: 0 donde produccion tiene 1: PARA"      1 "D057-NAV: 1 PARA"   '| 2 | `measure-screens`, `/servicios/` | m | pendiente | 17-dic | x |\n' measure-screens.js /servicios/ "$(jc '"solo 0 CTA en toda la pagina"')" "$(jp '"solo 1 CTA en toda la pagina"')"
+# 🔴 22-dic-2026 · VARIEDAD: la lista de primitivas y el tipo iban en la huella. Una primitiva
+#    mas (una categoria a 1298, 22-dic: 3 frente a 2 en produccion) salia NUEVA y paraba.
+VA2='"VARIEDAD · 2 primitivas distintas [hero, par-alterno], minimo 4 para tipo «servicio»"'
+VA3='"VARIEDAD · 3 primitivas distintas [hero, par-alterno, lista-estructurada], minimo 4 para tipo «plp»"'
+VA1='"VARIEDAD · 1 primitivas distintas [hero], minimo 4 para tipo «plp»"'
+VB2='"VARIEDAD · 2 primitivas distintas [hero, rejilla], minimo 4 para tipo «servicio»"'
+F_VA='| 2 | `structure-gate`, `/servicios/`: VARIEDAD | m | pendiente | 17-dic | x |\n'
+nav57 "VARIEDAD: 3 donde produccion tiene 2, otra lista y otro tipo: D-057" 0 "D057-NAV: 1 D-057" "$F_VA" $S1 /servicios/ "$(jc "$VA3")" "$(jp "$VA2")"
+nav57 "VARIEDAD: las mismas 2 con otra lista: D-057"        0 "D057-NAV: 1 D-057"  "$F_VA" $S1 /servicios/ "$(jc "$VB2")" "$(jp "$VA2")"
+nav57 "VARIEDAD: 1 donde produccion tiene 2 es peor: PARA"  1 "D057-NAV: 1 PARA"   "$F_VA" $S1 /servicios/ "$(jc "$VA1")" "$(jp "$VA2")"
+nav57 "VARIEDAD que produccion no tiene: PARA"              1 "D057-NAV: 1 PARA"   "$F_VA" $S1 /servicios/ "$(jc "$VA3")" "$(jp "$AV3")"
 # NUEVO: nada nuevo pasa en rojo
 nav57 "produccion PASA: es NUEVO, PARA"                      1 "D057-NAV: 1 PARA"   "$F_OK" $S1 /servicios/ "$(jc "$AV3")" "$(jp "" PASA)"
 nav57 "un fallo que produccion no tiene: PARA"              1 "D057-NAV: 1 PARA"   "$F_OK" $S1 /servicios/ "$(jc "$AV3, $HERO")" "$(jp "$AV3")"
