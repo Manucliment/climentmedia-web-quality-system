@@ -69,6 +69,10 @@ ensaya.
 | `checklists/` | el QA que cierra un proyecto y el sprint de pagina |
 | `CLAUDE.md` | como conducir esto siendo un agente: las cinco reglas |
 
+**Caminos 3 y 4, antes de empezar:** una página o un reajuste de SEO apunta a una palabra de `_seo/PALABRAS-LEAD.md` del repo
+(D-130 de climent-web): la que ya trae leads o tiene intención de compra, con volumen y dificultad de DataForSEO. Sin palabra no
+se hace. Si la web no tiene la lista, se escribe primero. revisor-web devuelve en R1 la pieza que no la cita.
+
 ## Las 3 reglas que mandan
 
 1. **Su codigo manda.** Si el cliente da su repo, se lee ANTES de mirar una captura. La web
