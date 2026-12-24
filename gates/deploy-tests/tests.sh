@@ -725,6 +725,28 @@ nav57 "VARIEDAD: 3 donde produccion tiene 2, otra lista y otro tipo: D-057" 0 "D
 nav57 "VARIEDAD: las mismas 2 con otra lista: D-057"        0 "D057-NAV: 1 D-057"  "$F_VA" $S1 /servicios/ "$(jc "$VB2")" "$(jp "$VA2")"
 nav57 "VARIEDAD: 1 donde produccion tiene 2 es peor: PARA"  1 "D057-NAV: 1 PARA"   "$F_VA" $S1 /servicios/ "$(jc "$VA1")" "$(jp "$VA2")"
 nav57 "VARIEDAD que produccion no tiene: PARA"              1 "D057-NAV: 1 PARA"   "$F_VA" $S1 /servicios/ "$(jc "$VA3")" "$(jp "$AV3")"
+# 🔴 24-dic-2026 · P-20261224-3: LA HUELLA ES LA REGLA Y SU CUENTA, para todas, no un parche por
+#    regla. marca-gate 18-dic: B4 con 2 de los 4 colores de produccion salio NUEVO, porque la lista
+#    de colores iba en la huella; y el codigo «B4» daba la cuenta (4), no los colores. Los MAL con
+#    la regla de antes: los tres D-057 de aqui abajo.
+MB4='"B4 · 4 color(es) fuera de la paleta a 1366 px: #1a2b3c (3, color, p. ej. h1) · #ff0000 (1, fondo, p. ej. div) · #333333 (2, color, p. ej. p) · #e5e5e5 (1, borde, p. ej. hr)"'
+MB2='"B4 · 2 color(es) fuera de la paleta a 1366 px: #ff0000 (1, fondo, p. ej. div) · #e5e5e5 (1, borde, p. ej. hr)"'
+MB5='"B4 · 5 color(es) fuera de la paleta a 1366 px: #000001 (1, color, p. ej. a) · #1a2b3c (3, color, p. ej. h1)"'
+MANI='"B2 · sin manifest (<link rel=\"manifest\">) con los iconos de 192 y 512"'
+MICO='"B2 · el icono de 512 del manifest NO carga: /iconos/i-512.png"'
+F_MA='| 2 | `marca-gate`, `/servicios/`: B4 | m | pendiente | 17-dic | x |\n'
+nav57 "marca B4: 2 de los 4 colores de produccion: D-057"   0 "D057-NAV: 1 D-057"  "$F_MA" marca-gate.js /servicios/ "$(jc "$MB2")" "$(jp "$MB4")"
+nav57 "marca B4: 5 colores donde produccion tiene 4: PARA"  1 "D057-NAV: 1 PARA"   "$F_MA" marca-gate.js /servicios/ "$(jc "$MB5")" "$(jp "$MB4")"
+nav57 "marca B2 de otra clase que el de produccion: PARA"   1 "D057-NAV: 1 PARA"   "$F_MA" marca-gate.js /servicios/ "$(jc "$MANI")" "$(jp "$MICO")"
+# structure-gate: la cuenta tras el codigo, y la frase fija separa las variantes del mismo codigo.
+EN2T='"ENLACES · 2 enlace(s) internos de CUERPO (minimo 4 para «servicio»). El nav no cuenta"'
+AMS='"ANCHO-MIN · 1 seccion(es) CON REJILLA cuyo contenedor mide menos de 900px"'
+AMC='"ANCHO-MIN · 3 rejilla(s) con celdas por debajo de 250px (peor: bloque 2, .tarjeta a 210px). La celda mas estrecha de los 19 moldes son 250px"'
+ANA1='"ANATOMIA · faltan roles obligatorios de «servicio»: cierre"'
+ANA2='"ANATOMIA · faltan roles obligatorios de «servicio»: cierre, prueba"'
+nav57 "ENLACES: 2 donde produccion tiene 1, con otro tipo: D-057" 0 "D057-NAV: 1 D-057" "$F_EN" $S1 /servicios/ "$(jc "$EN2T")" "$(jp "$EN1")"
+nav57 "ANCHO-MIN de otra clase que el de produccion: PARA"  1 "D057-NAV: 1 PARA"   "$F_OK" $S1 /servicios/ "$(jc "$AMC")" "$(jp "$AMS")"
+nav57 "ANATOMIA sin cuenta que falta en mas roles: PARA"    1 "D057-NAV: 1 PARA"   "$F_OK" $S1 /servicios/ "$(jc "$ANA2")" "$(jp "$ANA1")"
 # NUEVO: nada nuevo pasa en rojo
 nav57 "produccion PASA: es NUEVO, PARA"                      1 "D057-NAV: 1 PARA"   "$F_OK" $S1 /servicios/ "$(jc "$AV3")" "$(jp "" PASA)"
 nav57 "un fallo que produccion no tiene: PARA"              1 "D057-NAV: 1 PARA"   "$F_OK" $S1 /servicios/ "$(jc "$AV3, $HERO")" "$(jp "$AV3")"

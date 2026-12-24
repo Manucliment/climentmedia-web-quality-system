@@ -271,16 +271,29 @@ my @D57_FALTA = (
 sub d57_falta { my ($h) = @_; return scalar grep { $h =~ $_ } @D57_FALTA }
 sub d57_huella {
     my ($m) = @_;
-    my ($n) = $m =~ /(\d+(?:[.,]\d+)?)/;
+    # 24-dic-2026 (P-20261224-3) Â· LA HUELLA ES LA REGLA Y SU CUENTA, para todas. Antes eran los
+    # primeros 60 caracteres del mensaje, y la lista que muchos llevan detras (colores, primitivas,
+    # tipos, enlaces) la cambiaba: un candidato MEJOR salia NUEVO (marca-gate B4 con 2 de los 4
+    # colores de produccion, 18-dic; structure-gate VARIEDAD con una primitiva mas, 22-dic). Ahora
+    # el mensaje se corta antes de lo que enumera (Â«: Â», Â« [Â», Â« (Â», Â«, comillas): queda el codigo
+    # de la regla y su frase fija, que separa las variantes de un mismo codigo (los seis B2 de
+    # marca-gate no son el mismo fallo, y solo Â«B2Â» taparia uno nuevo con otro de produccion).
+    # La cuenta es el primer numero de esa frase. Una frase SIN numero no se corta: su lista es lo
+    # unico que dice cuanto falla («ANATOMIA · faltan roles&: cierre, prueba»), y cortarla dejaria
+    # pasar como igual a un candidato que falla en mas; ahi la huella es el mensaje ENTERO (sin
+    # el tope de 60, que cortaba «cierre» y «cierre, prueba» en el mismo sitio).
+    # El codigo de la regla («B4», «F2», «HU1», «ANCHO-MIN») va aparte y tal cual: su cifra no es
+    # la cuenta (antes «B4 · 2 color(es)» contaba 4) ni se vuelve # (B4 y B5 no son la misma).
+    (my $h = $m) =~ s/\s+/ /g; $h =~ s/^\s+|\s+$//g;
+    my $cod = $h =~ s/^([A-Z][A-Z0-9-]* \xC2\xB7 )// ? $1 : '';
+    (my $cab = $h) =~ s/(?::\s|\s\[|\s\(|\xC2\xAB|"|\x60).*//s;
+    $cab =~ s/[\s.,;]+$//;
+    my $cuenta = $cab =~ /\d/;
+    $h = $cab if $cuenta;
+    my ($n) = $h =~ /(\d+(?:[.,]\d+)?)/;
     $n =~ tr/,/./ if defined $n;
-    (my $h = $m) =~ s/\d+(?:[.,]\d+)?/#/g;
-    $h =~ s/\s+/ /g; $h =~ s/^\s+|\s+$//g;
-    # 22-dic-2026 Â· VARIEDAD lleva la lista de primitivas y el tipo dentro del mensaje: una
-    # primitiva mas cambiaba la huella y el candidato salia NUEVO (una categoria a 1298, 22-dic:
-    # 3 [hero, par-alterno, lista-estructurada] frente a 2 [hero, par-alterno]). La huella es
-    # solo el nombre de la regla y lo que cuenta; el numero se compara como lo que falta.
-    $h =~ s/^(VARIEDAD Â· # primitivas distintas)\b.*/$1/;
-    return (substr($h, 0, 60), $n);
+    $h =~ s/\d+(?:[.,]\d+)?/#/g;
+    return ($cuenta ? substr($cod . $h, 0, 60) : $cod . $h, $n);
 }
 sub d57_nombra_pagina {
     my ($s, $gate, $ruta) = @_;
