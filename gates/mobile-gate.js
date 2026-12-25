@@ -345,6 +345,10 @@ function convierte (el) {
   };
 
   const info = todos.map(estado);
+  // 25-dic-2026 · cada medida guarda SU elemento. enHero buscaba el boton por su texto y se quedaba
+  //    con el primero: con dos CTA iguales (el del hero y otro mas abajo, bajo el aviso de cookies),
+  //    el tapado de abajo salia «del HERO» y la puerta paraba una portada que en produccion pasaba.
+  const elDe = new Map(info.map((c, i) => [c, todos[i]]));
   const tapados = info.filter(c => c.tapadoPor);
   const utilesArriba = info.filter(c => c.sobrePliegue && !c.tapadoPor);
   const primero = info.filter(c => !c.tapadoPor).sort((a, b) => a.yDoc - b.yDoc)[0] || null;
@@ -508,7 +512,7 @@ function convierte (el) {
   const enParte = info.filter(c => c.tapadoParte);
   if ((tapados.length || enParte.length) && !pareceRoto) {
     const enHero = c => {
-      const el = [...(document.querySelector('main') || document.body).querySelectorAll('a,button')]
+      const el = elDe.get(c) || [...(document.querySelector('main') || document.body).querySelectorAll('a,button')]
         .find(e => (e.innerText || e.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 30) === c.txt);
       if (!el) return false;
       const sec = el.closest('[data-sec="hero"], .hero, .lp-hero, section:first-of-type');

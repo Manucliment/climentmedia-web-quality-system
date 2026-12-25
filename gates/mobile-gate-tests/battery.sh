@@ -96,6 +96,9 @@ echo
 echo "=========== M2 · CTA tapado · la distincion hero/fuera ==========="
 res M2-rojo-hero m2-rojo-hero.html      FALLA  'del HERO TAPADOS'
 res M2-aviso     m2-aviso-fuera.html    PASA   'tapados al cargar, fuera del hero'
+# 25-dic-2026 · el mismo texto en el hero y en el boton tapado de abajo: es AVISO, no fallo.
+#    enHero lo buscaba por su texto y daba con el del hero.
+res M2-mismo-txt m2-mismo-texto.html    PASA   'tapados al cargar, fuera del hero'
 # 1-nov-2026 · tapado EN PARTE: el centro libre y el borde bajo el aviso. El que
 # convierte, fallo; el que solo enlaza, aviso. Mas sus dos controles: el mismo boton
 # entero por encima del aviso, y un boton pildora (su esquina da el fondo).
