@@ -838,7 +838,7 @@ else
                             */receipt.pl) shift; echo "ANOTA: $*" >> "$PT_ANOTA" ;;
                             */page-type-gate.pl) case "${2:-}" in
                                 http://prod.example/*) local p="${2#http://prod.example/}"; case "$p" in ""|*/) p="${p}index.html" ;; esac
-                                                       command perl "$1" "$PT_PROD/$p" ;;
+                                                       command perl "$1" "$PT_PROD/$p" "${@:3}" ;;
                                 *) command perl "$@" ;; esac ;;
                             *) command perl "$@" ;; esac; }
                  . "$PT_BLOQUE" ) > "$TMP" 2>&1; PT_RC=$?; }
@@ -914,6 +914,31 @@ else
   pt_espera "2-septies: las cambiadas tambien se miden, y una repetida, una vez" "2 paginas medidas · 1 con FALLO" ""
   PT_REDIR=1 pt_corre "/"
   pt_espera "2-septies: un arbol de redirecciones no aplica" "NO APLICA" "paginas medidas"
+  # 26-dic-2026 · un noindex que decidimos nosotros se declara en _spec/site.json (seo.fuera_del_indice), con
+  #    su motivo: no para, y se nombra en el recuento y en el recibo. Sin declarar, o sin motivo, PARA. Los dos
+  #    primeros, ROJOS contra la puerta de antes (no pasaba la declaracion al gate: paraba).
+  mkdir -p "$PT_ARBOL/podada" "$PT_ARBOL/_spec"
+  # una pagina cuyo unico FALLO es PT-09: la portada buena, con noindex
+  pt_pagina "podada/" "$PT_WS" | sed 's|<title>|<meta name="robots" content="noindex, follow"><title>|' > "$PT_ARBOL/podada/index.html"
+  pt_decl() { printf '%s\n' "$1" > "$PT_ARBOL/_spec/site.json"; }
+  pt_decl '{"seo":{"fuera_del_indice":[{"slug":"podada","por_que":"impresiones sin clics de busquedas que no se venden"}]}}'
+  PT_SUBIR=1 pt_corre "/ /podada/"
+  if [ "$PT_RC" = 0 ] && grep -q "podada/index.html · fuera del indice, declarado: _spec/site.json · podada: impresiones sin clics" "$TMP" \
+     && grep -q "2 paginas medidas · 0 con FALLO · 0 aceptadas · 0 NO MEDIDO · 1 fuera del indice, declaradas en _spec/site.json (podada/index.html)" "$TMP" \
+     && grep -q "ANOTA: --anotar MARCADO 2 medidas · 0 con FALLO · 0 aceptadas · 0 no medidas · 1 fuera del indice, declaradas en _spec/site.json (podada/index.html)" "$PT_ANOTA" && ! grep -q "PT-09" <(grep FALLO "$TMP"); then
+    ok=$((ok+1)); printf '  PASA  %s\n' "2-septies: un noindex declarado con su motivo sube, nombrado en el recuento y en el recibo"
+  else ko=$((ko+1)); printf '  MAL   %s\n' "2-septies: un noindex declarado con su motivo sube, nombrado en el recuento y en el recibo (sale $PT_RC)"; sed 's/^/        /' "$TMP"; sed 's/^/        /' "$PT_ANOTA"; fi
+  pt_decl '{"seo":{"fuera_del_indice":[{"slug":"podada"}]}}'
+  PT_SUBIR=1 pt_corre "/ /podada/"
+  if [ "$PT_RC" = 1 ] && grep -q "podada/index.html · FALLO  PT-09 .*SIN MOTIVO" "$TMP" && grep -q "NO SUBO: 1 pagina(s)" "$TMP"; then
+    ok=$((ok+1)); printf '  PASA  %s\n' "2-septies: declarado sin motivo: PARA"
+  else ko=$((ko+1)); printf '  MAL   %s\n' "2-septies: declarado sin motivo: PARA (sale $PT_RC)"; sed 's/^/        /' "$TMP"; fi
+  rm -f "$PT_ARBOL/_spec/site.json"
+  PT_SUBIR=1 pt_corre "/ /podada/"
+  if [ "$PT_RC" = 1 ] && grep -q "podada/index.html · FALLO  PT-09 .*tiene que salir en Google" "$TMP" && grep -q "se declara en" "$TMP" && ! grep -q "fuera del indice, declaradas" "$TMP"; then
+    ok=$((ok+1)); printf '  PASA  %s\n' "2-septies: sin declarar: PARA, y dice donde se declara (no en el accepted.conf)"
+  else ko=$((ko+1)); printf '  MAL   %s\n' "2-septies: sin declarar: PARA, y dice donde se declara (sale $PT_RC)"; sed 's/^/        /' "$TMP"; fi
+  rm -rf "$PT_ARBOL/podada" "$PT_ARBOL/_spec"
   # Desde el 19-nov el bloque para, pero solo en un sitio: un exit, y solo con --subir.
   PT_EXITS="$(grep -vE '^[[:space:]]*#' "$PT_BLOQUE" | grep -cE '(^|[^_a-z])exit([^_a-z]|$)')"
   if [ "$PT_EXITS" = 1 ] && grep -B3 -E '^[[:space:]]*exit 1$' "$PT_BLOQUE" | grep -q 'if \[ "\$SUBIR" = 1 \]'; then
@@ -1051,6 +1076,21 @@ else
   ea_si "L1: con un NO MEDIDO, nunca «solo queda» ni VERDE" "$TMP" "· 1-quater (1)" "VERDE"
   ea_si "L1: los NO MEDIDO, contados por paso (y la cabecera roja no cuenta)" "$TMP" "ENS:1:1:2" ""
   ea_si "L1: el paso del NO MEDIDO se nombra" "$TMP" "· 2-bis (1)" ""
+  # 26-dic-2026 · el recuento de un paso no es una linea NO MEDIDO: el 2-septies con su tabla en 0 daba
+  #    «NO MEDIDO: 1 linea», y con una pagina sin medir daba 2. ROJO contra la puerta de antes.
+  printf '%s\n' "  1 · el recibo" "  2-septies · el marcado de cada pagina, por su tipo" \
+    "  3 paginas medidas · 0 con FALLO · 0 aceptadas · 0 NO MEDIDO" "  3 · subida" "$FIN" > "$EA_DIR/pt0.log"
+  ea_resumen "$EA_DIR/pt0.log" 0
+  ea_si "L1: «· 0 NO MEDIDO» en un recuento no es un NO MEDIDO: VERDE" "$TMP" "ENS:1:0:0" "NO ESTA CERRADA"
+  printf '%s\n' "  1 · el recibo" "  2-septies · el marcado de cada pagina, por su tipo" "  NO MEDIDO  otra/index.html: no esta en el arbol" \
+    "  3 paginas medidas · 0 con FALLO · 0 aceptadas · 1 NO MEDIDO" "  3 · subida" "$FIN" > "$EA_DIR/pt1.log"
+  ea_resumen "$EA_DIR/pt1.log" 0
+  ea_si "L1: una pagina NO MEDIDO y su recuento cuentan 1, no 2" "$TMP" "ENS:1:0:1" ""
+  # y solo el recuento del 2-septies: una linea de otro paso con «N NO MEDIDO» dentro es un NO MEDIDO de verdad
+  printf '%s\n' "  1 · el recibo" "  2-octies · revision" \
+    "  ENSAYO rama: AVISO · 5 dentro · 1 FUERA · 4 NO MEDIDO de los APROBADO del dia: a.md (NO MEDIDO)" "  3 · subida" "$FIN" > "$EA_DIR/oct.log"
+  ea_resumen "$EA_DIR/oct.log" 0
+  ea_si "L1: una linea de otro paso con «· 4 NO MEDIDO» cuenta (no es el recuento del 2-septies)" "$TMP" "ENS:1:0:1" "VERDE"
   # cortado: sin la marca del final, con rc 1, en el 1-quater
   head -4 "$EA_DIR/nm.log" > "$EA_DIR/corte.log"
   ea_resumen "$EA_DIR/corte.log" 1

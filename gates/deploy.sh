@@ -180,9 +180,13 @@ ensayo_resumen() {  # <salida del ensayo> <rc> -> el resumen (L1) · deja ENS_CO
   ENS_COMPLETO=0
   [ "$rc" = 0 ] && grep -qxF -- "$ENSAYO_FIN_MARCA" "$log" && ENS_COMPLETO=1
   # P = una parada que --subir haria (el ensayo la dice y sigue) · N = una linea NO MEDIDO · por paso
+  # 26-dic-2026 · el recuento del 2-septies («N paginas medidas · … · 0 NO MEDIDO») no es una linea NO
+  #    MEDIDO: cuentan las de cada pagina, que salen aparte. Con su tabla en 0, daba
+  #    «NO MEDIDO: 1 linea». Solo esa: otra linea con «· 4 NO MEDIDO» dentro (2-octies) si cuenta.
   filas="$(tr -d '\r' < "$log" | awk '
     /^  [0-9][0-9A-Za-z-]* · / { paso = substr($0, 3); sub(/ · .*/, "", paso) }
     /\(ensayo: con --subir/ { print "P\t" (paso == "" ? "0" : paso); next }
+    /^  [0-9]+ paginas medidas · .* · [0-9]+ NO MEDIDO/ { next }
     /NO MEDIDO/ && !/NO MEDIDO NO ES UN APROBADO/ { print "N\t" (paso == "" ? "0" : paso) }')"
   ENS_PARAN="$(printf '%s\n' "$filas" | grep -c '^P')"; ENS_NM="$(printf '%s\n' "$filas" | grep -c '^N')"
   ultimo="$(tr -d '\r' < "$log" | grep -E '^  [0-9][0-9A-Za-z-]* · ' | tail -1 | cut -c3- | sed 's/ · .*//')"
@@ -2119,14 +2123,20 @@ fi
 #
 #  🔴 19-nov-2026 · BLOQUEA. Del 14 al 19-nov, 28 subidas de 9 webs y 5 paginas con
 #  FALLO, ninguna falsa:
-#    · 4 son la caja 2: las dos guias de la API de un sitio, sin indexar a
-#      proposito desde el 8-nov (PT-09), en dos subidas.
+#    · 4 son dos guias de la API de un sitio, sin indexar a proposito desde el
+#      8-nov (PT-09), en dos subidas.
 #    · 1 es la caja 1: una pagina de servicio declarada «ficha» en su spec para
 #      no pedirle las secciones de servicio (PT-03 pide un Product).
-#  Lo de la caja 2 se firma en _deploy/accepted.conf, una entrada por pagina y
-#  regla: CHECK PT-xx y FINDING `DONDE=<fichero del arbol>`. Las lee
-#  `qa-master.pl --aceptados`, el mismo lector y las mismas cinco cerraduras que
-#  el resto. Un FALLO sin firmar PARA --subir antes de la linea que sube (paso 3).
+#  Lo que decide el CLIENTE (caja 2) se firma en _deploy/accepted.conf, una
+#  entrada por pagina y regla: CHECK PT-xx y FINDING `DONDE=<fichero del arbol>`.
+#  Las lee `qa-master.pl --aceptados`, el mismo lector y las mismas cinco
+#  cerraduras que el resto. Un FALLO sin firmar PARA --subir antes de la linea que
+#  sube (paso 3).
+#  26-dic-2026 · Un noindex que decidimos NOSOTROS no es caja 2: no lo firma el
+#  cliente. Se declara en el repo, en _spec/site.json -> seo.fuera_del_indice
+#  ([{"slug": ..., "por_que": ...}]), y la puerta se lo pasa al gate con
+#  --fuera-del-indice. Declarado con su motivo, PT-09 PASA y la puerta lo nombra en
+#  el recuento y en el recibo; sin declarar, o sin motivo, sigue siendo FALLO.
 #  En ensayo se dice y sigue, como 2-ter.
 #  🔴 19-nov, tarde · Y D-057, como en qa-master y en el navegador: un FALLO sin
 #  firmar que la pagina PUBLICADA ya tiene igual (mismo gate, regla y texto) y
@@ -2148,6 +2158,10 @@ pt_fichero() {   # ruta servida -> fichero del arbol: / -> index.html · /sub/ -
     *)  if [ -f "$REPO/$r" ]; then printf '%s\n' "$r"; elif [ -f "$REPO/$r.html" ]; then printf '%s.html\n' "$r"; else printf '%s/index.html\n' "$r"; fi ;;
   esac
 }
+pt_gate() {     # page-type-gate sobre una pagina o URL, con las paginas que el repo declara fuera del indice
+  if [ -f "$REPO/_spec/site.json" ]; then perl "$REF/page-type-gate.pl" "$1" --fuera-del-indice "$REPO/_spec/site.json"
+  else perl "$REF/page-type-gate.pl" "$1"; fi
+}
 if [ "$REDIR" = 1 ]; then
   no_aplica "2-septies · marcado por tipo"
 elif [ ! -f "$REF/page-type-gate.pl" ]; then
@@ -2156,7 +2170,7 @@ elif [ ! -f "$REF/page-type-gate.pl" ]; then
   [ "$SUBIR" = 1 ] && perl "$REF/receipt.pl" --anotar "MARCADO no medido: falta el programa" --repo "$REPO" >/dev/null 2>&1
 else
   linea; echo "  2-septies · el marcado de cada pagina, por su tipo"; linea
-  PT_N=0; PT_FALLO=0; PT_NM=0; PT_ACEP=0; PT_LISTA=""; PT_VISTOS=" "
+  PT_N=0; PT_FALLO=0; PT_NM=0; PT_ACEP=0; PT_LISTA=""; PT_VISTOS=" "; PT_DECL=0; PT_DECL_LISTA=""
   PT_PEND=""; PT_VIEJ=0; PT_VIEJAS=""; PT_D57="$(mktemp -d 2>/dev/null || true)"
   # Las aceptaciones firmadas del repo, por el lector de qa-master (VALE, CADUCADA o NO VALE).
   PT_ACEPTADOS="$(perl "$REF/qa-master.pl" --aceptados "$REPO" 2>/dev/null | grep -E $'^(VALE|CADUCADA|NO VALE)\tPT-|^NO VALE\t' || true)"
@@ -2167,8 +2181,14 @@ else
     if [ ! -f "$REPO/$f" ]; then
       PT_NM=$((PT_NM+1)); echo "  NO MEDIDO  $f: no esta en el arbol"; continue
     fi
-    PT_SAL="$(perl "$REF/page-type-gate.pl" "$REPO/$f" 2>&1)"; PT_RC=$?
+    PT_SAL="$(pt_gate "$REPO/$f" 2>&1)"; PT_RC=$?
     PT_N=$((PT_N+1))
+    # 26-dic · una pagina fuera del indice, declarada con su motivo: no para, y se dice cual y por que.
+    pt_d="$(printf '%s\n' "$PT_SAL" | sed -nE 's/^[[:space:]]*PASA[[:space:]]+PT-09[[:space:]]+noindex declarado en el repo[[:space:]]+·[[:space:]]+//p' | head -1)"
+    if [ -n "$pt_d" ]; then
+      PT_DECL=$((PT_DECL+1)); PT_DECL_LISTA="$PT_DECL_LISTA, $f"
+      echo "  $f · fuera del indice, declarado: $pt_d" | cut -c1-200
+    fi
     if [ "$PT_RC" = 1 ]; then
       # Cada regla en FALLO, contra su entrada firmada: PT-xx y DONDE=<este fichero>.
       PT_SIN=""; PT_ACEP_TXT=""
@@ -2206,7 +2226,7 @@ else
     while IFS='|' read -r f ids n; do
       [ -n "$f" ] || continue
       case "$f" in index.html) r="/" ;; */index.html) r="/${f%index.html}" ;; *) r="/$f" ;; esac
-      perl "$REF/page-type-gate.pl" "${SITIO%/}$r" > "$PT_D57/p$n.out" 2>&1; echo "PT-RC: $?" >> "$PT_D57/p$n.out"
+      pt_gate "${SITIO%/}$r" > "$PT_D57/p$n.out" 2>&1; echo "PT-RC: $?" >> "$PT_D57/p$n.out"
       for id in $ids; do echo "$f $r $id $PT_D57/c$n.out $PT_D57/p$n.out" >> "$PT_D57/lista"; done
     done <<< "$PT_PEND"
     echo
@@ -2231,14 +2251,19 @@ else
   done <<< "$PT_PEND"
   PT_VIEJAS="${PT_VIEJAS#, }"
   [ -n "$PT_D57" ] && rm -rf "$PT_D57"
-  echo "  $PT_N paginas medidas · $PT_FALLO con FALLO · $PT_ACEP aceptadas · $PT_NM NO MEDIDO$( [ "$PT_VIEJ" -gt 0 ] && echo " · $PT_VIEJ viejas por D-057 (no paran): $PT_VIEJAS")"
-  PT_NOTA_D57="$( [ "$PT_VIEJ" -gt 0 ] && echo " · $PT_VIEJ viejas por D-057 ($PT_VIEJAS)")"
+  PT_DECL_LISTA="${PT_DECL_LISTA#, }"
+  PT_NOTA_DECL="$( [ "$PT_DECL" -gt 0 ] && echo " · $PT_DECL fuera del indice, declaradas en _spec/site.json ($PT_DECL_LISTA)")"
+  echo "  $PT_N paginas medidas · $PT_FALLO con FALLO · $PT_ACEP aceptadas · $PT_NM NO MEDIDO$( [ "$PT_VIEJ" -gt 0 ] && echo " · $PT_VIEJ viejas por D-057 (no paran): $PT_VIEJAS")$PT_NOTA_DECL"
+  PT_NOTA_D57="$( [ "$PT_VIEJ" -gt 0 ] && echo " · $PT_VIEJ viejas por D-057 ($PT_VIEJAS)")$PT_NOTA_DECL"
   if [ "$PT_FALLO" != 0 ]; then
     [ "$SUBIR" = 1 ] && perl "$REF/receipt.pl" --anotar "MARCADO $PT_N medidas · $PT_FALLO con FALLO (${PT_LISTA# }) · $PT_ACEP aceptadas · $PT_NM no medidas$PT_NOTA_D57 · PARA" --repo "$REPO" >/dev/null 2>&1
     echo
     echo "  🔴 El marcado de esas paginas no es el de su tipo."
     echo "     · Si es nuestro: se arregla en la FUENTE (el tipo que declara la"
     echo "       pagina, o el JSON-LD que le falta) y se vuelve a medir."
+    echo "     · Si es un noindex que hemos decidido nosotros (PT-09): se declara en"
+    echo "       _spec/site.json -> seo.fuera_del_indice, con su slug y su por_que."
+    echo "       No es caja 2: no lo firma el cliente ni va al accepted.conf."
     echo "     · Si lo ha decidido el cliente: una entrada en _deploy/accepted.conf"
     echo "       por pagina y regla, con CHECK PT-xx y FINDING DONDE=<fichero>."
     echo "     · Si es un falso positivo: se arregla EL GATE o su fila de"

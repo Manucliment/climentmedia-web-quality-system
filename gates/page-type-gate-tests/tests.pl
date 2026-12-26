@@ -278,6 +278,37 @@ caso('un pago sin noindex: AVISO', fichero(pagina('checkout', [], '<h1>Pago</h1>
 caso('un pago con noindex: PASA', fichero(pagina('checkout', [], '<h1>Pago</h1>', '<meta name="robots" content="noindex, nofollow">')), [], ['^PASA\s+PT-09'], ['^AVISO\s+PT-09'], undef);
 caso('una ficha con noindex: FALLO', fichero(pagina('ficha', [$MIGA, $ITEMPAGE, producto('49.95')], $FICHA_CUERPO, '<meta name="robots" content="noindex">')), [],
      ['^FALLO\s+PT-09.*tiene que salir en Google'], [], 1);
+# 26-dic-2026 · a noindex WE decided is declared in the repo (_spec/site.json, seo.fuera_del_indice), with its
+#  reason. Declared with a reason: PASA, said. Undeclared, declared without a reason, or a declaration that
+#  cannot be read: FALLO, as before. The repo is written here: <repo>/_spec/site.json and <repo>/<slug>/index.html.
+{
+    my $repo = File::Spec->catfile($TMP, 'repo'); mkdir $repo; mkdir File::Spec->catfile($repo, '_spec');
+    my $noidx = pagina('ficha', [$MIGA, $ITEMPAGE, producto('49.95')], $FICHA_CUERPO, '<meta name="robots" content="noindex, follow">');
+    my $idx   = pagina('ficha', [$MIGA, $ITEMPAGE, producto('49.95')], $FICHA_CUERPO);
+    my $en = sub { my ($ruta, $c) = @_; my $d = $repo; for my $p (split m{/}, $ruta) { $d = File::Spec->catfile($d, $p); mkdir $d }
+                   my $f = File::Spec->catfile($d, 'index.html'); open my $h, '>:encoding(UTF-8)', $f or die $!; print $h $c; close $h; $f };
+    my $decl = sub { my $f = File::Spec->catfile($repo, '_spec', 'site.json'); open my $h, '>:encoding(UTF-8)', $f or die $!; print $h shift; close $h; $f };
+    my $podada = $en->('lampara-vieja', $noidx);
+    my $otra   = $en->('coleccion/lampara-gris', $noidx);
+    my $viva   = $en->('lampara-nueva', $idx);
+    my $sj = $decl->('{"seo":{"fuera_del_indice":[{"slug":"lampara-vieja","por_que":"impresiones sin clics de busquedas que no se venden"},'
+                   . '{"ruta":"/coleccion/lampara-gris/"},{"slug":"lampara-nueva","por_que":"se retira en enero"}]}}');
+    my @F = ('--fuera-del-indice', qq{"$sj"});
+    caso('un noindex declarado en el repo con su motivo: PASA, y dice el motivo', $podada, \@F,
+         ['^PASA\s+PT-09\s+noindex declarado en el repo · _spec/site.json · lampara-vieja: impresiones sin clics'], ['^FALLO\s+PT-09', 'como pide el tipo'], 0);
+    caso('declarado por su ruta (/coleccion/lampara-gris/) y SIN motivo: FALLO', $otra, \@F,
+         ['^FALLO\s+PT-09.*declarada fuera del indice en _spec/site.json SIN MOTIVO'], ['^PASA\s+PT-09'], 1);
+    caso('un noindex sin declarar, con declaraciones de otras paginas: FALLO, y dice donde se declara', fichero($noidx), \@F,
+         ['^FALLO\s+PT-09.*tiene que salir en Google.*seo\.fuera_del_indice, con su por_que'], ['^PASA\s+PT-09'], 1);
+    caso('declarada fuera del indice y sin noindex: AVISO', $viva, \@F, ['^AVISO\s+PT-09.*declarada fuera del indice.*se puede indexar'], ['^FALLO\s+PT-09'], undef);
+    caso('sin --fuera-del-indice, la misma pagina declarada: FALLO (la declaracion solo cuenta si se lee)', $podada, [],
+         ['^FALLO\s+PT-09.*tiene que salir en Google'], ['^PASA\s+PT-09'], 1);
+    $decl->('{"seo":{"fuera_del_indice":[{"slug":"lampara-vieja","por_que":"motivo"},]}}');
+    caso('una declaracion que no es JSON: FALLO, y lo dice (no se lee como vacia)', $podada, \@F,
+         ['^FALLO\s+PT-09.*_spec/site\.json no es JSON valido'], ['^PASA\s+PT-09'], 1);
+    $decl->('{"seo":{"fuera_del_indice":[{"slug":"lampara-vieja","por_que":"   "}]}}');
+    caso('un por_que en blanco no es un motivo: FALLO', $podada, \@F, ['^FALLO\s+PT-09.*SIN MOTIVO'], ['^PASA\s+PT-09'], 1);
+}
 
 print "\n== PT-10 / PT-11 · EL NODO DE PAGINA Y LAS REFERENCIAS\n";
 caso('un contacto marcado como AboutPage: AVISO',

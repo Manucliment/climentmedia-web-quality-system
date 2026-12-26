@@ -32,6 +32,8 @@
 #           site (not a 404, not the home, not another host) that is not indexed
 #    PT-09  indexing by type: a checkout or a search page indexed; a product page
 #           with noindex; a filter URL or a page 2 with the wrong canonical
+#           (a noindex we decided is declared in _spec/site.json, seo.fuera_del_indice,
+#           with its reason, and read with --fuera-del-indice: then it PASSES, named)
 #    PT-10  the page node is the WebPage subtype of its type (ItemPage, CollectionPage...)
 #    PT-11  every reference by @id to this page ("#org") points to a node on it
 #
@@ -65,11 +67,12 @@ while (@ARGV) {
     elsif ($a eq '--tipos-tsv')                     { $O{tipos} = shift @ARGV }
     elsif ($a eq '--anatomia-tsv')                  { $O{anat} = shift @ARGV }
     elsif ($a eq '--vocab-tsv')                     { $O{voc} = shift @ARGV }
+    elsif ($a eq '--fuera-del-indice' || $a eq '--out-of-index') { $O{fuera} = shift @ARGV }
     elsif ($a =~ /^--?h(elp)?$/)                    { print uso(); exit 0 }
     elsif ($a =~ /^--/)                             { die "page-type-gate: no conozco $a\n" . uso() }
     else                                            { push @POS, $a }
 }
-sub uso { "uso: perl page-type-gate.pl <URL|fichero.html> [--tipo T] [--sondear] [--termino X] [--json]\n"
+sub uso { "uso: perl page-type-gate.pl <URL|fichero.html> [--tipo T] [--sondear] [--termino X] [--json] [--fuera-del-indice _spec/site.json]\n"
         . "     perl page-type-gate.pl --tabla\n     perl page-type-gate.pl --vocab-desde <schemaorg.jsonld>\n" }
 
 sub slurp { my $f = shift; open my $h, '<:raw', $f or return undef; local $/; my $c = <$h>; close $h; $c }
@@ -676,6 +679,42 @@ if (!@PLANTILLAS) {
     aviso('PT-08', 'la pagina de resultados', join(' · ', @avi)) if @avi;
 }
 
+# --- the pages the repo declares out of the index (--fuera-del-indice) -------------
+#  Returns (entry, note). entry = { clave, por_que, donde } when THIS page is declared; the note
+#  says why nothing could be read (a declaration that cannot be read is said, not taken as empty).
+#  A page is matched by its path: the file relative to the repo (the folder above _spec/), or the
+#  path of its URL (the canonical, for a file). «/a/b/», «a/b/index.html» and «a/b.html» are «a/b».
+sub ruta_clave { my $r = shift // ''; $r =~ s{^https?://[^/]+}{}i; $r =~ s{[?#].*}{}; $r =~ s{\\}{/}g;
+                 $r =~ s{(?:^|/)index\.html?$}{}i; $r =~ s{\.html?$}{}i; $r =~ s{^/+|/+$}{}g; $r }
+sub fuera_del_indice {
+    return (undef, '') unless defined $O{fuera};
+    my $f = $O{fuera};
+    my $donde = $f; $donde =~ s{\\}{/}g; $donde = $1 if $donde =~ m{((?:^|/)_spec/[^/]+)$}; $donde =~ s{^/}{};
+    my $raw = slurp($f);
+    return (undef, "no puedo leer $donde") unless defined $raw;
+    my $j = eval { JSON::PP->new->utf8->decode($raw) };
+    return (undef, "$donde no es JSON valido") unless ref $j eq 'HASH';
+    my $lista = ref $j->{seo} eq 'HASH' ? $j->{seo}{fuera_del_indice} : undef;
+    return (undef, '') unless defined $lista;
+    return (undef, "$donde: seo.fuera_del_indice no es una lista") unless ref $lista eq 'ARRAY';
+    my %mia;
+    if ($OBJ !~ m{^https?://}i) {
+        my $raiz = dirname(dirname(File::Spec->rel2abs($f)));
+        my $abs = File::Spec->rel2abs($OBJ);
+        my $rel = File::Spec->abs2rel($abs, $raiz);
+        if ($rel !~ m{^\.\.})  { $mia{ ruta_clave($rel) } = 1 }   # a file in the repo: its path, nothing else
+        elsif ($URL ne '')     { $mia{ ruta_clave($URL) } = 1 }   # a file elsewhere: its canonical
+    } else { $mia{ ruta_clave($OBJ) } = 1 }
+    for my $e (@$lista) {
+        next unless ref $e eq 'HASH';
+        my $k = ruta_clave($e->{slug} // $e->{ruta} // '');
+        next if $k eq '' || !$mia{$k};
+        my $pq = $e->{por_que} // ''; $pq =~ s/^\s+|\s+$//g;
+        return ({ clave => $k, por_que => $pq, donde => $donde }, '');
+    }
+    return (undef, '');
+}
+
 # =============================================================================
 #  PT-09 · INDEXING BY TYPE
 # =============================================================================
@@ -688,7 +727,25 @@ if ($FT) {
     ($canon) = $HTML =~ /<link\b[^>]*\bhref=["']([^"']+)["'][^>]*\brel=["']canonical["']/i unless defined $canon;
     my (@mal, @avi);
     my $want = $FT->{indexar};
-    push @mal, "una pagina $TIPO con noindex: es una pagina que tiene que salir en Google" if $want eq 'index' && $noindex;
+    # 26-dic-2026 · A NOINDEX WE DECIDED IS DECLARED IN THE REPO, WITH ITS REASON. A site pruned pages that
+    #    get impressions and no clicks for searches it does not sell (left out of the index on purpose).
+    #    PT-09 called each one a FALLO, and the only way through was _deploy/accepted.conf, which is for
+    #    what the CLIENT decided. The decision is ours, so it goes in _spec/site.json ->
+    #    seo.fuera_del_indice[] = { slug | ruta, por_que }, passed here with --fuera-del-indice.
+    #    Declared with a reason: PASA, said with the reason (the door counts it and names it). Declared
+    #    without one, or not declared: FALLO, as before. Declared and indexable: AVISO.
+    my ($decl, $decl_nota) = fuera_del_indice();
+    my $decl_pasa = ($want eq 'index' && $noindex && $decl && $decl->{por_que} ne '') ? 1 : 0;
+    if ($decl_pasa) {
+        pasa('PT-09', 'noindex declarado en el repo', "$decl->{donde} · $decl->{clave}: $decl->{por_que}");
+    } elsif ($want eq 'index' && $noindex && $decl) {
+        push @mal, "una pagina $TIPO con noindex, declarada fuera del indice en $decl->{donde} SIN MOTIVO: la declaracion lleva su por_que";
+    } elsif ($want eq 'index' && $noindex) {
+        push @mal, "una pagina $TIPO con noindex: es una pagina que tiene que salir en Google"
+                 . ($decl_nota ne '' ? " ($decl_nota)" : '')
+                 . ' · si es a proposito, se declara en _spec/site.json -> seo.fuera_del_indice, con su por_que';
+    }
+    push @avi, "declarada fuera del indice en $decl->{donde} y se puede indexar: o le falta el noindex o sobra la declaracion" if $decl && !$noindex;
     push @avi, "una pagina $TIPO sin noindex: no tiene nada que posicionar y gasta rastreo" if $want eq 'noindex' && !$noindex && !($TIPO eq '404' && $ESTADO == 404);
     push @mal, "la 404 responde $ESTADO" if $TIPO eq '404' && $OBJ =~ m{^https?://} && $ESTADO != 404;
     if ($URL ne '' && $OBJ =~ m{^https?://} && $TIPO =~ /^(plp|pcp|hub)$/) {
@@ -705,7 +762,7 @@ if ($FT) {
     }
     if (@mal) { fallo('PT-09', "la indexacion no es la de una pagina $TIPO", join(' · ', @mal)) }
     elsif ($want eq 'libre' && !@avi) { pasa('PT-09', "una pagina $TIPO decide su indexacion", $noindex ? 'noindex' : 'index') }
-    else { pasa('PT-09', "indexacion de una pagina $TIPO", ($noindex ? 'noindex' : 'index') . ", como pide el tipo") unless @avi }
+    elsif (!$decl_pasa) { pasa('PT-09', "indexacion de una pagina $TIPO", ($noindex ? 'noindex' : 'index') . ", como pide el tipo") unless @avi }
     aviso('PT-09', "indexacion de una pagina $TIPO", join(' · ', @avi)) if @avi;
 } else {
     nv('PT-09', 'indexacion por tipo', 'sin tipo de pagina');
