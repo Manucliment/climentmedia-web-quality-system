@@ -515,6 +515,11 @@ function convierte (el) {
       const el = elDe.get(c) || [...(document.querySelector('main') || document.body).querySelectorAll('a,button')]
         .find(e => (e.innerText || e.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 30) === c.txt);
       if (!el) return false;
+      // 26-dic-2026 · Si la pagina marca sus secciones (data-sec), manda la marca. Una guia con cada
+      //  seccion envuelta en su caja tenia su seccion «contexto» como section:first-of-type de su
+      //  padre, y un boton de esa seccion a 0,94 pantallas salia «del HERO» (FALLO) en vez de AVISO.
+      const marcada = el.closest('[data-sec]');
+      if (marcada) return marcada.getAttribute('data-sec') === 'hero';
       const sec = el.closest('[data-sec="hero"], .hero, .lp-hero, section:first-of-type');
       return !!sec;
     };
