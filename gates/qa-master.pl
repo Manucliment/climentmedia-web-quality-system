@@ -2510,7 +2510,12 @@ sub lente_seo {
                         umbral=>'JSON-LD coherente con el tipo en cada indexable',
                         proc=>'web-page-standard §1 · mejor modelo: site-d 100% en 41 paginas',
                         hacer=>'schema por tipo, no uno generico: site-c, mismo modelo de negocio que site-d, tiene 0 Organization, 0 LocalBusiness y 0 breadcrumb')
-                : pasa(lente=>'SEO', id=>'SEO-11', titulo=>'JSON-LD presente');
+                : pasa(lente=>'SEO', id=>'SEO-11', titulo=>'JSON-LD presente (solo que lo haya: si se LEE lo juzga PT-01 de page-type-gate.pl, en la puerta)');
+    # 🔴 26-dic-2026 · ESTE VERDE NO DICE QUE EL BLOQUE SE LEA. Un salto de linea crudo dentro de un texto del JSON-LD (una
+    #    respuesta de FAQ en dos parrafos que el generador no escapaba) rompio la ficha entera de una clinica durante tres
+    #    commits con SEO-11 en PASA. No se duplica aqui: PT-01 de page-type-gate.pl ya lo da FALLO, con el bloque y el
+    #    motivo, y bloquea en la puerta (2-septies) desde el 19-nov; no salto porque esa pieza aun no habia ido a la puerta.
+    #    Antes de la puerta: perl gates/page-type-gate.pl <fichero.html>. El texto lo dice para que nadie lea este verde como el otro.
 
     @sin_bread and aviso(lente=>'SEO', id=>'SEO-13', titulo=>'sin BreadcrumbList',
                          donde=>join(' · ', @sin_bread[0..($#sin_bread>2?2:$#sin_bread)]),

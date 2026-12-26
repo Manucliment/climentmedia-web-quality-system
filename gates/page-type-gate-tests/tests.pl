@@ -69,6 +69,12 @@ print "BANCO · page-type-gate.pl\n\n== LA TABLA\n";
 print "\n== PT-01 · LOS BLOQUES SE LEEN\n";
 caso('un bloque con una coma de mas: FALLO', fichero(pagina('ficha', ['{"@type":"Product","name":"x",}'], $FICHA_CUERPO)), [],
      ['^FALLO\s+PT-01'], [], 1);
+# 26-dic-2026 · el caso real: una respuesta de FAQ en dos parrafos con el salto de linea crudo dentro del texto.
+#   Rompe el bloque entero (y con el, todo el @graph). Escapado (\n) se lee.
+caso('un salto de linea crudo dentro de un texto: FALLO, y dice el caracter', fichero(pagina('ficha', [qq{{"\@type":"Product","name":"Lampara","description":"Primer parrafo.\n\nSegundo parrafo."}}], $FICHA_CUERPO)), [],
+     ['^FALLO\s+PT-01.*bloque 1: .*0xA'], [], 1);
+caso('el mismo texto con el salto escapado: se lee', fichero(pagina('ficha', [qq{{"\@type":"Product","name":"Lampara","description":"Primer parrafo.\\n\\nSegundo parrafo."}}], $FICHA_CUERPO)), [],
+     ['^PASA\s+PT-01\s+los bloques ld\+json se leen'], ['^FALLO\s+PT-01'], undef);
 caso('una pagina de gracias sin JSON-LD: PASA, no lo pide', fichero(pagina('gracias', [], '<h1>Gracias</h1>', '<meta name="robots" content="noindex">')), [],
      ['^PASA\s+PT-01\s+sin JSON-LD, y este tipo no pide'], ['^FALLO'], 0);
 
