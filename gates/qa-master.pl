@@ -6123,7 +6123,7 @@ sub lente_medicion {
            hacer=>'medirlo y firmarlo en _deploy/measured.conf (CHECK MED-13, con este DATO). El dia que se encienda Ads se quita SIN_ADS: el DATO cambia, la firma deja de valer y MED-13 vuelve a pedir la conversion en Ads');
     } else {
         nv(lente=>'MEDICION', id=>'MED-13', titulo=>'que UNA conversion haya LLEGADO a Google Ads / GA4',
-           umbral=>'>=1 conversion registrada en la interfaz de Ads en los ultimos 7 dias',
+           umbral=>'>=1 conversion registrada en la interfaz de Ads en los ultimos 7 dias. Con 0, quien firma da uno de tres (D-063, 15-dic): PASA si hay >=1 conversion en Ads en 7 dias; AVISO si hay 0 conversiones y 0 peticiones reales en _leads/ esos 7 dias, el evento es clave en GA4, esta importado en Ads y una sonda de produccion posterior a la ultima subida que toco la medicion lo ve salir con el consentimiento dado (gcs G111) y sin lead falso (lleva fila en el plan a 14 dias); FALLO si la sonda no lo ve salir, no es clave o no esta importado, o si hubo una peticion real llegada por anuncio esos 7 dias con Ads en 0 y sin causa medida. Para separar «no hubo» de «no se midio» hay un cruce por web y semana del disco con GA4 (med13-cruce.mjs del montaje)',
            proc=>'PC1 · en las cinco webs la verificacion se detiene en «la etiqueta existe». Nadie ha abierto Ads ni GA4 en ningun proyecto',
            hacer=>'un acceso de lectura a Ads por cliente y una comprobacion al mes. Una web sin campañas lo declara con SIN_ADS en deploy.conf y se mide en GA4 (D-063). 🔴 Es el hueco entre dos cosas que cada una parece correcta: el contenedor bien Y la pagina bien, y cero conversiones');
     }
