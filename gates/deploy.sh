@@ -985,6 +985,19 @@ arbol_huellas() {   # hash tamano ruta, una linea por fichero del arbol desplega
     printf '%s %s %s\n' "$h" "$t" "$rel"
   done
 }
+# 26-dic-2026 · Lo mismo para los receptores (PHP_EN_PRODUCCION: el .htaccess y los .php de _deploy/), que el arbol no
+# lleva. Sin ellos, una subida que solo cambia el .htaccess decia «0 fichero(s) cambian» y no pedia revisor: cabeceras
+# y redirecciones subian sin un veredicto. La lista se lee como la lee receipt.pl (la primera linea, sin sourcear).
+receptores_huellas() {   # hash tamano ruta-del-repo, una linea por receptor declarado
+  local conf="$REPO/_deploy/deploy.conf" par l
+  [ -f "$conf" ] || return 0
+  for par in $(tr -d '\r' < "$conf" | sed -n 's/^PHP_EN_PRODUCCION="\([^"]*\)".*/\1/p' | head -1); do
+    l="${par%%:*}"
+    [ -n "$l" ] && [ "$l" != "$par" ] || continue
+    if [ -f "$REPO/$l" ]; then printf '%s %s %s\n' "$(md5sum < "$REPO/$l" | cut -c1-8)" "$(wc -c < "$REPO/$l" | tr -d ' ')" "$l"
+    else printf 'AUSENTE 0 %s\n' "$l"; fi
+  done
+}
 pagina_ruta() {     # como sirve run-gate el candidato: index.html -> / · sub/index.html -> /sub/ · otra.html -> /otra
   case "$1" in
     index.html)   printf '/\n' ;;
@@ -2294,11 +2307,18 @@ elif [ ! -s "$HUELLAS_ANT" ] || [ "$(head -1 "$HUELLAS_ANT")" != "$HUELLAS_VERSI
 else
   linea; echo "  2-octies · ¿lo que sube lo ha revisado alguien?"; linea
   REV_LISTA="$(mktemp -t revision-XXXXXXXX)"
-  arbol_huellas | awk 'NR==FNR { if ($0 !~ /^#/) h[$3]=$1; next } !($3 in h) || h[$3] != $1 { print $3 }' "$HUELLAS_ANT" - > "$REV_LISTA"
+  # Los receptores, solo si la subida anterior ya guardo los suyos: con huellas de antes del 26-dic saldrian todos como
+  # nuevos y pedirian un veredicto que nadie debe. Ese caso se dice y se mide desde la proxima subida.
+  REV_REC="$(receptores_huellas)"; REV_REC_NOTA=""
+  if [ -n "$REV_REC" ] && [ "$(printf '%s\n' "$REV_REC" | awk 'NR==FNR { if ($0 !~ /^#/) h[$3]=1; next } ($3 in h) { e=1 } END { print e+0 }' "$HUELLAS_ANT" -)" != 1 ]; then
+    REV_REC=""; REV_REC_NOTA="los receptores (.htaccess, .php) no estan en las huellas de la subida anterior: se miden desde la proxima"
+  fi
+  { arbol_huellas; [ -n "$REV_REC" ] && printf '%s\n' "$REV_REC"; } | awk 'NR==FNR { if ($0 !~ /^#/) h[$3]=$1; next } !($3 in h) || h[$3] != $1 { print $3 }' "$HUELLAS_ANT" - > "$REV_LISTA"
   REV_N="$(grep -c . "$REV_LISTA")"
   REV_SALIDA="$($REVISION_CMD --repo "$REPO" --cambiados "$REV_LISTA" --sitio "$SITIO" 2>&1 | head -4)"
   rm -f "$REV_LISTA"
   echo "  $REV_N fichero(s) cambian frente a la subida anterior"
+  [ -n "$REV_REC_NOTA" ] && echo "  ($REV_REC_NOTA)"
   printf '%s\n' "${REV_SALIDA:-(REVISION_CMD no dijo nada: NO MEDIDO)}" | sed 's/^/  /' | cut -c1-240
   case "$REV_SALIDA" in *FALTA*) REV_FIN="PARA" ;; *) REV_FIN="sigue" ;; esac
   [ "$SUBIR" = 1 ] && perl "$REF/receipt.pl" --anotar "REVISION $REV_N cambian · $(printf '%s' "${REV_SALIDA:-sin salida}" | tr '\n' ' ' | cut -c1-300) · $REV_FIN" --repo "$REPO" >/dev/null 2>&1
@@ -2646,7 +2666,7 @@ if [ -s "$LISTA_HOY" ]; then
   cp "$LISTA_HOY" "$LISTA_ANT" 2>/dev/null \
     && echo "  (lista de $(grep -c . "$LISTA_HOY") ficheros guardada para el proximo despliegue)"
   # Y sus huellas: con ellas, la proxima subida sabe que paginas cambia (1-nov-2026).
-  { echo "$HUELLAS_VERSION"; arbol_huellas; } > "$HUELLAS_ANT.tmp" 2>/dev/null && [ "$(grep -c . "$HUELLAS_ANT.tmp")" -gt 1 ] \
+  { echo "$HUELLAS_VERSION"; arbol_huellas; receptores_huellas; } > "$HUELLAS_ANT.tmp" 2>/dev/null && [ "$(grep -c . "$HUELLAS_ANT.tmp")" -gt 1 ] \
     && mv -f "$HUELLAS_ANT.tmp" "$HUELLAS_ANT" || rm -f "$HUELLAS_ANT.tmp"
 fi
 

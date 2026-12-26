@@ -32,7 +32,7 @@ set -u
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 ok=0; ko=0
-PUERTA="../deploy.sh"
+PUERTA="${PUERTA:-../deploy.sh}"   # otra puerta: para medir un arreglo en una copia mientras alguien corre la de verdad
 
 # ── el bloque real, extraido entre sus dos marcas ────────────────────────────
 BLOQUE="$(mktemp -t bloque4bis-XXXXXXXX)"
@@ -933,6 +933,8 @@ if [ -z "${RV_A:-}" ] || [ -z "${RV_B:-}" ] || [ "$RV_A" -ge "$RV_B" ]; then
   ko=$((ko+1)); printf '  MAL   %s\n' "2-octies: no encuentro el bloque revision-de-lo-que-sube en $PUERTA"
 else
   RV_BLOQUE="$(mktemp -t bloquerv-XXXXXXXX)"; sed -n "${RV_A},${RV_B}p" "$PUERTA" > "$RV_BLOQUE"
+  # La funcion real de los receptores (26-dic), si la puerta la tiene: la de antes no la tenia y sus casos salen MAL.
+  RV_FUNC="$(mktemp -t funcrv-XXXXXXXX)"; sed -n '/^receptores_huellas() {/,/^}/p' "$PUERTA" > "$RV_FUNC"
   RV_DIR="$(mktemp -d -t revision-XXXXXXXX)"
   printf '%s\n' '# huellas-v2 (html sin sellos ?v=)' 'aaaa1111 10 index.html' 'bbbb2222 20 b.html' 'cccc3333 30 s.css' > "$RV_DIR/ant"
   RV_DOBLE="$RV_DIR/doble.sh"
@@ -941,6 +943,7 @@ else
                  HUELLAS_ANT="${RV_ANT-$RV_DIR/ant}"; HUELLAS_VERSION='# huellas-v2 (html sin sellos ?v=)'; REF="$RV_DIR"
                  arbol_huellas() { printf '%s\n' 'aaaa1111 10 index.html' 'bbbb9999 20 b.html' 'cccc3333 30 s.css' 'dddd4444 40 nueva.html'; }
                  no_aplica() { echo "  $1 · NO APLICA"; }
+                 [ -s "$RV_FUNC" ] && . "$RV_FUNC"
                  export RV_COPIA="$RV_DIR/recibida" RV_DICE; . "$RV_BLOQUE" ) > "$TMP" 2>&1; RV_RC=$?; }
   rv_espera() {
     local bien=1
@@ -979,10 +982,31 @@ POD MANAGER: NO MEDIDO (no hay sites/x.test/inbox)" REVISION_CMD="bash $RV_DOBLE
   rv_espera "2-octies: sin REVISION_CMD en el entorno lo lee de config/revision.local.conf (con CRLF)" "REVISOR: PASA" "sin REVISION_CMD"
   RV_REDIR=1 REVISION_CMD="bash $RV_DOBLE" rv_corre
   rv_espera "2-octies: un arbol de redirecciones no aplica" "NO APLICA" "fichero(s) cambian"
+  # 26-dic-2026 · Los receptores. Una subida que solo cambiaba el .htaccess (en _deploy/, fuera del arbol) decia
+  #   «0 fichero(s) cambian» y no pedia revisor. En ROJO contra la puerta del 25-dic: sin receptores_huellas, 0 cambian.
+  mkdir -p "$RV_DIR/_deploy"
+  printf '%s\n' 'PHP_EN_PRODUCCION="_deploy/.htaccess:.htaccess _deploy/contacto.php:contacto.php"' > "$RV_DIR/_deploy/deploy.conf"
+  printf 'RewriteEngine On\nHeader set X-Prueba "1"\n' > "$RV_DIR/_deploy/.htaccess"
+  printf '<?php echo 1;\n' > "$RV_DIR/_deploy/contacto.php"
+  RV_H="$(md5sum < "$RV_DIR/_deploy/.htaccess" | cut -c1-8)"; RV_P="$(md5sum < "$RV_DIR/_deploy/contacto.php" | cut -c1-8)"
+  RV_IGUAL="$(printf '%s\n' '# huellas-v2 (html sin sellos ?v=)' 'aaaa1111 10 index.html' 'bbbb9999 20 b.html' 'cccc3333 30 s.css' 'dddd4444 40 nueva.html')"
+  printf '%s\n' "$RV_IGUAL" "eeee0000 30 _deploy/.htaccess" "$RV_P 14 _deploy/contacto.php" > "$RV_DIR/ant-rec"
+  rm -f "$RV_DIR/recibida"; RV_ANT="$RV_DIR/ant-rec" REVISION_CMD="bash $RV_DOBLE" rv_corre
+  rv_espera "2-octies: solo cambia el .htaccess (receptor) y la puerta lo cuenta" "1 fichero(s) cambian" ""
+  if [ "$(tr '\n' ' ' < "$RV_DIR/recibida" 2>/dev/null)" = "_deploy/.htaccess " ]; then ok=$((ok+1)); printf '  PASA  %s\n' "2-octies: al comando le llega el .htaccess, y no el receptor que no cambia"
+  else ko=$((ko+1)); printf '  MAL   %s · recibio: %s\n' "2-octies: al comando le llega el .htaccess, y no el receptor que no cambia" "$(tr '\n' ' ' < "$RV_DIR/recibida" 2>/dev/null)"; fi
+  printf '%s\n' "$RV_IGUAL" "$RV_H 30 _deploy/.htaccess" "$RV_P 14 _deploy/contacto.php" > "$RV_DIR/ant-rec"
+  RV_ANT="$RV_DIR/ant-rec" REVISION_CMD="bash $RV_DOBLE" rv_corre
+  rv_espera "2-octies: receptores iguales que en la subida anterior, 0 cambian" "0 fichero(s) cambian" "se miden desde la proxima"
+  printf '%s\n' "$RV_IGUAL" > "$RV_DIR/ant-rec"
+  RV_ANT="$RV_DIR/ant-rec" REVISION_CMD="bash $RV_DOBLE" rv_corre
+  rv_espera "2-octies: huellas de antes sin receptores: no se cuentan como nuevos, y se dice" "se miden desde la proxima" "[1-9] fichero(s) cambian"
+  if grep -q '{ echo "$HUELLAS_VERSION"; arbol_huellas; receptores_huellas; }' "$PUERTA"; then ok=$((ok+1)); printf '  PASA  %s\n' "2-octies: las huellas que guarda la subida llevan los receptores"
+  else ko=$((ko+1)); printf '  MAL   %s\n' "2-octies: las huellas que guarda la subida llevan los receptores"; fi
   RV_EXITS="$(grep -vE '^[[:space:]]*#' "$RV_BLOQUE" | grep -cE '(^|[^_a-z])exit([^_a-z]|$)')"
   if [ "$RV_EXITS" = 1 ]; then ok=$((ok+1)); printf '  PASA  %s\n' "2-octies: el bloque lleva un solo exit (el del FALTA con --subir)"
   else ko=$((ko+1)); printf '  MAL   %s · %s\n' "2-octies: el bloque lleva un solo exit (el del FALTA con --subir)" "$RV_EXITS"; fi
-  rm -rf "$RV_BLOQUE" "$RV_DIR"
+  rm -rf "$RV_BLOQUE" "$RV_FUNC" "$RV_DIR"
 fi
 
 # =============================================================================
