@@ -2015,6 +2015,9 @@ if mide_bloque "MEDIDO A MANO: las siete y sus cerraduras" http://site-d.example
   rm -f "$RM/_deploy/deploy.conf"
   espera "sin SIN_ADS · la firma de GA4 no vale"        NOVERIF MED-13 $MQA -q
   texto  "y dice por que"                               SI "DATO de otra situacion" $MQA -q
+  # 25-dic · D-063 con Ads encendido: el umbral dice los tres resultados (PASA, AVISO, FALLO) que da quien firma con 0
+  #    conversiones. Con el umbral de antes solo decia «>=1 conversion» y el AVISO no lo encontraba nadie en el informe.
+  texto  "con Ads · el umbral dice los tres de D-063"     SI "quien firma da uno de tres (D-063" $MQA -q
   # NEGATIVO · SIN_ADS con una etiqueta de Ads en el arbol: la declaracion no es verdad
   printf 'SIN_ADS="sin campañas"\n' > "$RM/_deploy/deploy.conf"
   printf '<!doctype html><html><head><script>gtag("config","AW-1234567")</script></head><body></body></html>\n' > "$RM/conversion.html"
