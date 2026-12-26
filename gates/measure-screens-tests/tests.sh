@@ -152,6 +152,9 @@ echo "== LOS BOTONES QUE NO SE LLAMAN btn (27-oct-2026, trampa de diseno E1)"
 #   cayendo, o el arreglo habria apagado la regla en vez de afinarla.
 espera f13-botones-de-shopify.html PASA  ""                         "CTA de clase button, cada 2 bloques"
 espera f14-sin-cta-de-verdad.html  FALLA "sin un solo CTA"          "la misma pagina con un boton al principio"
+# 26-dic-2026 · un <button> con clase de boton que abre el formulario en el sitio es un CTA; un conmutador, no.
+espera f46-boton-que-abre-formulario.html PASA  ""                "button.*btn que abre el formulario, cada 2 bloques"
+espera f47-conmutador-de-clase-btn.html   FALLA "sin un solo CTA" "los mismos botones con aria-expanded no son CTA"
 echo
 echo "== UNA PAGINA LEGAL NO LLEVA CTA (1-nov-2026, caja 3)"
 #   Unas condiciones generales con `data-tipo="legal"` caian por «solo 0 CTA» y «pantallas

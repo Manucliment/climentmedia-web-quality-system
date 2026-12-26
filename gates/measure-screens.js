@@ -36,7 +36,12 @@
   // class="button", y una portada con sus CTA daba «3,1 pantallas sin un solo CTA» en falso (trampa de diseño E1). Se
   // reconocen tambien `button`, `role=button` e `input[type=submit]`. Un <button> a secas NO cuenta: el del menu o el de
   // un acordeon no llevan a convertir.
-  const CTA = 'a.btn,button.btn,a[class*=btn],a[class*=cta],a[href*="wa.me"],' +
+  // 26-dic-2026 · UN <button> CON CLASE DE BOTON QUE ABRE EL FORMULARIO ES UN CTA. `a[class*=btn]` contaba y
+  //  `button[class*=btn]` no: una guia con cuatro botones «Recibela en tu correo» (abren el paso 1 en el sitio, sin
+  //  navegar) daba «7,9 pantallas sin un solo CTA». Fuera los conmutadores (aria-expanded) y las pestanas, como en
+  //  `eleccion`. Banco: f46 PASA (FALLA con el gate de antes); f47, los mismos botones con aria-expanded, FALLA.
+  const BTN_CLASE = "button[class*=btn]:not([aria-expanded]):not([role=tab])";
+  const CTA = 'a.btn,button.btn,a[class*=btn],' + BTN_CLASE + ',a[class*=cta],a[href*="wa.me"],' +
               'a[href*="whatsapp"],a[href^="tel:"],button[type=submit],form,' +
               'a[class*=button],button[class*=button],[role=button][href],input[type=submit]';
 
@@ -135,7 +140,7 @@
   //     es una parada. Va con el mismo selector de CTA de arriba, menos lo que solo es un enlace de texto (tel:, wa.me,
   //     un form entero), y FUERA de un <p>: un enlace dentro de un parrafo se lee con el parrafo (una web de cliente, 10-nov: los
   //     botones a mitad de tramo dentro de <p> no partian nada, y asi sigue). Casos f27 y f28 del banco.
-  const PARADA_CTA = 'a.btn,a[class*=btn],a[class*=cta],a[class*=button],[role=button][href]';
+  const PARADA_CTA = 'a.btn,a[class*=btn],' + BTN_CLASE + ',a[class*=cta],a[class*=button],[role=button][href]';
   const esParada = (e) => !e.matches(PARADA_CTA) || !e.closest('p');
   const tramoSinParada = (el) => {
     const r0 = el.getBoundingClientRect();
