@@ -950,6 +950,17 @@ function celdasDe (b) {
     if (hijos.length < 2) return;
     const xs = new Set(hijos.map(c => Math.round(c.getBoundingClientRect().left)));
     if (xs.size < 2) return;                    // 1 columna apilada: no es rejilla
+    // 26-dic-2026 · UNA COLUMNA CENTRADA TAMPOCO ES UNA REJILLA. Bordes izquierdos
+    // distintos no prueban columnas: en un flex en columna con align-items:center cada
+    // hijo empieza donde le deja su ancho, y una linea corta salia como «celda de
+    // 200px» (una pagina de gracias: «p.g2-bien a 200px», sin rejilla). Columnas de
+    // verdad son dos hijos LADO A LADO: que compartan altura. Lo caza
+    // stacked-centered.html; su rojo sigue siendo grid-squeezed.html.
+    const rs = hijos.map(c => c.getBoundingClientRect());
+    const enFila = rs.some((r, i) => rs.some((q, j) => j > i &&
+      Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 4 &&
+      (r.right <= q.left + 1 || q.right <= r.left + 1)));
+    if (!enFila) return;                        // todo apilado: no es rejilla
     hijos.forEach(c => out.push({ w: Math.round(c.getBoundingClientRect().width), sel: mote(c),
                                   cifra: cifraDe(c) }));
   }));

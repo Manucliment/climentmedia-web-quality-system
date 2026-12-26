@@ -205,6 +205,9 @@ ancho_min(){
   else MAL=$((MAL+1)); printf "  REVISAR %-14s ANCHO-MIN=%s y se esperaba %s\n" "$id" "$hay" "$esp"; fi
 }
 ancho_min G1-btnfila  button-row.html    no
+# 26-dic-2026 · una columna centrada (flex en columna) no es una rejilla: G1c visto en ROJO
+# contra el gate anterior («p.corto a 184px»). Sus parejas rojas, G2 y G2b.
+ancho_min G1c-colcentro stacked-centered.html no
 ancho_min G2-rejmala  grid-squeezed.html  si
 # 6-nov-2026 · la fila de formulario (dos campos lado a lado, un <select> con sus
 # opciones) no es una rejilla: G1b visto en ROJO contra el gate anterior. G2b es su
