@@ -348,11 +348,22 @@
   const esLegal = ((document.querySelector("main") || { getAttribute: () => null }).getAttribute("data-tipo")
     || (/legal|privac|cookie|condi|terms|mentions|aviso/.test(location.pathname.toLowerCase()) ? "legal" : "")) === "legal";
   const limitePantallas = esLegal ? limiteSinTope : Math.min(TOPE_PANTALLAS, limiteSinTope);
+  // 🔴 26-dic-2026 · Y EL LISTADO CUENTA PARA EL TECHO COMO 3 PANTALLAS, NO ENTERO. El techo existe para la pagina que nadie
+  //  recorre hasta el boton (1-nov, arriba). En un listado que ya queda fuera del tope del contenedor (cada unidad con su
+  //  boton, tramo <= 1 pantalla, ver esListado) el boton esta en cada tarjeta. Contado entero, la tienda caia por el techo
+  //  con una fila mas de producto: un catalogo de 53 modelos a 390 eran 12,2 pantallas, 9,8 de ellas de rejilla, y cada
+  //  par de modelos nuevo suma una fila (~0,35 pantallas). Para pasar habia que paginar o partir el catalogo por el gate,
+  //  no por quien llega [trap:design-E4]. Cada listado asi cuenta como el tope del contenedor, 3 pantallas; lo demas de
+  //  la pagina cuenta entero, y el presupuesto por palabras no cambia. Banco: f46 FALLA con el techo de antes y PASA
+  //  ahora; f47 (la misma rejilla y 10 pantallas de contenido debajo) FALLA. pantallasDeScroll sigue siendo el alto real.
+  const pxListadoDescontado = listadosLargos.reduce((a, b) => a + Math.max(0, b.px - 3 * vh), 0);
+  const altoTecho = alto - pxListadoDescontado;
 
   const fallos = [];
   if (desbordan.length) fallos.push(`${desbordan.length} bloque(s) con mas de una pantalla SIN UNA PARADA`);
   if (gigantes.length) fallos.push(`${gigantes.length} bloque(s) de mas de 3 pantallas (limite del contenedor)`);
-  if (alto / vh > limitePantallas) fallos.push(`la pagina son ${(alto / vh).toFixed(1)} pantallas de scroll (limite ${limitePantallas.toFixed(1)} para sus ${palabras} palabras visibles` +
+  if (altoTecho / vh > limitePantallas) fallos.push(`la pagina son ${(altoTecho / vh).toFixed(1)} pantallas de scroll` +
+    (pxListadoDescontado ? ` contando cada listado con su boton como 3 (${(alto / vh).toFixed(1)} sin descontar)` : '') + ` (limite ${limitePantallas.toFixed(1)} para sus ${palabras} palabras visibles` +
     (limiteSinTope > TOPE_PANTALLAS ? `: el presupuesto por palabras daria ${limiteSinTope.toFixed(1)}, y el techo es ${TOPE_PANTALLAS}` : '') + `)`);
   // 1-nov-2026 · LAS REGLAS DE CTA NO VAN CON TODAS LAS PAGINAS. Unas condiciones
   // generales con `data-tipo="legal"` caian por «solo 0 CTA», a 390 y a 1298, y como
@@ -403,6 +414,7 @@
     fallos,
     resumen: {
       pantallasDeScroll: +(alto / vh).toFixed(1),
+      pantallasParaElTecho: +(altoTecho / vh).toFixed(1),
       limitePantallas: +limitePantallas.toFixed(1),
       techoPantallas: TOPE_PANTALLAS,
       palabrasVisibles: palabras,
