@@ -197,6 +197,17 @@ espera f31-alto-en-contenedor.html     FALLA "pantallas de scroll"   "Horizon: e
 #   (bajaba un nivel: el bloque era el contenedor entero); f35 cae antes y despues.
 espera f34-secciones-en-envoltorios-anidados.html PASA ""           "secciones bajo cuatro envoltorios"
 espera f35-envoltorios-anidados-con-seccion-gigante.html FALLA "limite del contenedor" "y la gigante no se esconde"
+# 26-dic-2026 · el tope del contenedor no va con un listado en el que cada unidad lleva su boton (una rejilla de producto
+#   de una tienda de cliente). f41 FALLA con el gate de antes y PASA ahora. f42 (la mitad sin boton) y f43 (dos tarjetas con
+#   boton al final de un texto largo, en la misma seccion) FALLAN antes y despues; f43 PASARIA sin la condicion del resto
+#   (lo que no son unidades, hasta 3 pantallas).
+espera f41-rejilla-con-boton.html       PASA  ""                      "24 tarjetas, cada una con su boton"
+espera f42-rejilla-boton-a-medias.html  FALLA "limite del contenedor" "la mitad sin boton, no"
+espera f43-dos-tarjetas-y-texto.html    FALLA "limite del contenedor" "dos tarjetas tras un texto largo, no"
+#   f44 · la tarjeta que es entera un enlace y pinta su boton en un <span> lleva su CTA: FALLA sin esa lectura, PASA con ella.
+#   f45 · un <a> a secas, sin boton pintado, no: FALLA con las tres versiones.
+espera f44-rejilla-con-tarjeta-enlace.html PASA ""                 "tarjeta-enlace con su boton en un span"
+espera f45-rejilla-de-enlaces-sin-boton.html FALLA "limite del contenedor" "tarjetas-enlace sin boton, no"
 echo
 # 🔴 Se CUENTAN antes de medir. Con la carpeta equivocada, el patron no casaba,
 #    `sh` dejaba el literal `[0-9]*.html` y el bucle media UN caso inexistente --

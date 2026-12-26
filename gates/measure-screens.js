@@ -193,6 +193,40 @@
     const abrir = c => (!c.hasAttribute('data-sec') && c.querySelectorAll('[data-sec]').length >= 2)
       ? [...c.children].flatMap(abrir) : [c];
     const hijosReales = [...main.children].flatMap(c => esEnvoltorio(c) ? [...c.children] : [c]).flatMap(abrir);
+    // 🔴 26-dic-2026 · UN LISTADO EN EL QUE CADA UNIDAD LLEVA SU BOTON. El tope del contenedor (abajo) es para la seccion
+    //  que es una pagina dentro de la pagina: f4, f20 y f22, doce unidades sin un solo enlace. Una rejilla de producto de
+    //  una tienda de cliente (24 a 32 tarjetas, cada una con su boton, 3,5 a 6,8 pantallas a 390, el tramo mas largo sin
+    //  parada en 0,31) caia igual, y para pasar habia que partirla en rejillas de menos de 3 pantallas: una seccion que la
+    //  anatomia no pide y que quien llega no ve [trap:design-E4]. En una lista hojear es lo correcto (18-ago, arriba), y
+    //  aqui no se recorre nada sin tener donde pulsar. Queda fuera del tope SOLO si se cumplen las tres:
+    //    · tiene 2 o mas unidades (no «el bloque es la unidad») y CADA una lleva un CTA que se ve;
+    //    · el tramo sin parada no pasa de 1 pantalla;
+    //    · lo que no son unidades (cabecera, filtros, texto) cumple el tope de siempre, 3 pantallas: dos tarjetas con
+    //      boton al final de un texto mas largo no hacen de la seccion un listado. (Primero fue 1 pantalla; la categoria
+    //      de la tienda lleva 1,16 de filtros y cabecera, y el tope de 1 no tiene otra razon que ser un numero redondo.)
+    //  Banco: f41 PASA (24 tarjetas con boton) y f44 (una de ellas, tarjeta-enlace con su boton en un span); f42 (la mitad
+    //  sin boton), f43 (dos tarjetas y texto largo) y f45 (tarjetas que son un <a> sin boton) FALLAN, y
+    //  f4, f20, f22 y f35 siguen cayendo. Lo largo de la pagina lo sigue midiendo el techo de pantallas.
+    //  Una tarjeta que es entera un enlace y pinta su boton en un <span class="..cta.."> lleva su CTA (la tarjeta «a medida»
+    //  de la misma tienda: el selector CTA mira la clase del <a>, no la del span). Un <a> a secas, sin ese boton, no (f45).
+    const BOTON_PINTADO = '[class*=cta],[class*=btn],[class*=button]';
+    const conCTA = x => (x.matches(CTA) && seVe(x)) || [...x.querySelectorAll(CTA)].some(seVe) ||
+      (x.matches('a[href]') && seVe(x) && [...x.querySelectorAll(BOTON_PINTADO)].some(seVe));
+    const listadoDe = (s, u) => {
+      if (u.length < 2 || u.includes(s) || !u.every(conCTA)) return { listado: false };
+      const top0 = s.getBoundingClientRect().top;
+      const tramos = u.map(e => e.getBoundingClientRect()).filter(r => r.height > 4)
+        .map(r => [r.top - top0, r.bottom - top0]).sort((a, b) => a[0] - b[0]);
+      let cubierto = 0, ini = null, fin = null;
+      for (const [a, b] of tramos) {        // la union de las unidades; el hueco entre filas (<= 48 px) cuenta como suyo
+        if (fin !== null && a <= fin + 48) { fin = Math.max(fin, b); continue; }
+        if (fin !== null) cubierto += fin - ini;
+        ini = a; fin = b;
+      }
+      if (fin !== null) cubierto += fin - ini;
+      const restoPx = Math.max(0, Math.round(s.getBoundingClientRect().height - cubierto));
+      return { listado: true, restoPx };
+    };
     const bloques = hijosReales
     .map((s, i) => {
       const px = Math.round(s.getBoundingClientRect().height);
@@ -210,6 +244,7 @@
         tramoPx: tramoSinParada(s),
         tramoPantallas: +(tramoSinParada(s) / vh).toFixed(2),
         ctas: [...s.querySelectorAll(CTA)].filter(seVe).length,
+        ...listadoDe(s, u),
       };
     })
     .filter(b => b.px > 40);
@@ -242,7 +277,10 @@
   // El contenedor tiene su propio tope: una seccion de mas de 3 pantallas en
   // movil es una pagina dentro de la pagina. Anclado a site-d, el unico sitio
   // que paso este gate a la primera: su pagina ENTERA son 3,2 pantallas.
-  const gigantes = bloques.filter(b => b.pantallas > 3);
+  //  26-dic-2026: menos el listado con un boton en cada unidad (ver listadoDe, arriba).
+  const esListado = b => b.listado && b.tramoPantallas <= 1 && b.restoPx <= 3 * vh;
+  const gigantes = bloques.filter(b => b.pantallas > 3 && !esListado(b));
+  const listadosLargos = bloques.filter(b => b.pantallas > 3 && esListado(b));
   const sinCTA = bloques.filter(b => b.ctas === 0);
   const totalCTA = bloques.reduce((a, b) => a + b.ctas, 0);
 
@@ -367,6 +405,7 @@
       bloques: bloques.length,
       queDesbordan: desbordan.map(b => `${b.que} — ${b.tramoPx}px seguidos sin una parada = ${b.tramoPantallas} pantallas (bloque ${b.px}px, unidad mayor ${b.unidadPx}px)`),
       contenedoresGigantes: gigantes.map(b => `${b.que} — ${b.px}px = ${b.pantallas} pantallas`),
+      listadosFueraDelTope: listadosLargos.map(b => `${b.que} — ${b.pantallas} pantallas, ${b.unidades} unidades con su CTA, tramo ${b.tramoPantallas}, resto ${b.restoPx}px`),
       sinCTA: `${sinCTA.length}/${bloques.length}`,
       ctasTotales: totalCTA,
       reglasDeCTA: !exigeCTA ? `no se aplican: tipo «${tipoPagina}» (${mainTipo ? 'declarado en <main>' : 'por la ruta'})`
