@@ -97,6 +97,14 @@ sitio_base "$T/c7b" dir-barra
 muta "$T/c7b/contacto/index.html" 's{<title>[^<]*</title>}{<title>Portada de prueba | Marca</title><meta name="robots" content="noindex,follow">}' \
   && muta "$T/c7b/sitemap.xml" 's{<url><loc>https://ejemplo.test/contacto</loc></url>}{}' \
   && caso "MISMO <title>, pero una es noindex: no compite" VERDE - "$T/c7b"
+# 27-dic-2026 · un sitio real sella su og:image con ?v=<hash> para que las redes no
+# sirvan la vieja. S2.9 buscaba en disco "og.png?v=..." y daba por perdida una imagen que existe.
+sitio_base "$T/c7c" dir-barra
+muta "$T/c7c/index.html" 's{(property="og:image" content="https://ejemplo.test/og\.png)}{$1?v=0a1b2c3d}' \
+  && caso "og:image con sello ?v= y el fichero existe"   VERDE - "$T/c7c"
+sitio_base "$T/c7d" dir-barra
+muta "$T/c7d/index.html" 's{(property="og:image" content="https://ejemplo.test/)og\.png}{$1falta.png?v=0a1b2c3d}' \
+  && caso "og:image con sello ?v= y el fichero NO existe" ROJO S2.9 "$T/c7d"
 
 sitio_base "$T/c8" dir-barra
 muta "$T/c8/index.html" 's{<link rel="canonical"[^>]*>}{}' \

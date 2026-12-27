@@ -605,6 +605,9 @@ for p in $PAGES; do
     ogimg="$(grep -o 'property="og:image" content="[^"]*"' "$f" | sed 's/.*content="//;s/"//' | head -1)"
     if [ -n "$ogimg" ]; then
       ogp="${ogimg#$BASE_URL/}"
+      # el sello de cache (?v=...) y el fragmento no son parte del fichero: sin
+      # quitarlos, una imagen que existe sale como que no existe
+      ogp="${ogp%%\#*}"; ogp="${ogp%%\?*}"
       case "$ogimg" in
         "$BASE_URL"*) [ -f "$ROOT/$ogp" ] || { bad "S2.9 og:image declarada pero el fichero NO existe ($ogp): $p"; OG_MISS=1; } ;;
       esac
