@@ -594,9 +594,23 @@ cat > "$T/repo/index.html" <<'H'
 H
 perl "$REF/receipt.pl" --escribir --repo "$T/repo" --json "$T/qa-verde.json" \
      --sitio "http://127.0.0.1:$PUERTO" >/dev/null
-# En ensayo no se descarga nada y no para, igual que antes del 28-sep.
-r "en ensayo no para"                          0 bash "$REF/deploy.sh" "$T/repo"
+# 🔴 27-dic-2026 · el ensayo tambien compara: se lo saltaba callado y el resumen
+#    decia «lista cerrada» con --subir parando aqui despues, dos veces en una noche.
+#    No para, no anota, y lo cuenta entre lo que pararia.
+ENS_T0="$(grep -c 'TEXTO' "$QA_RECIBOS_DIR/history.tsv" 2>/dev/null | head -1 | tr -dc '0-9')"
+r "en ensayo lo mide y no para"                0 bash "$REF/deploy.sh" "$T/repo"
 no_contiene "ni dice que no sube"               "NO SUBO"
+contiene "el ensayo dice cuantas faltan"       "FALTAN"
+contiene "y en que pagina"                     "Pierden: index.html -"
+contiene "y que con --subir pararia"           "(ensayo: con --subir esto para la subida, salvo con --pierde-texto"
+contiene "y el resumen lo cuenta en su paso"   "2-ter (1)"
+r "en ensayo, declarado, no pararia"           0 bash "$REF/deploy.sh" "$T/repo" --pierde-texto "a proposito"
+contiene "y lo dice"                           "ensayo: declarado, no pararia"
+no_contiene "sin contarlo como parada"          "2-ter (1)"
+ENS_T1="$(grep -c 'TEXTO' "$QA_RECIBOS_DIR/history.tsv" 2>/dev/null | head -1 | tr -dc '0-9')"
+if [ "${ENS_T1:-0}" = "${ENS_T0:-0}" ]; then
+  OK=$((OK+1)); printf '  PASA  %-52s\n' "y el ensayo no anota nada"
+else MAL=$((MAL+1)); printf '  FALLA %-52s (%s -> %s)\n' "y el ensayo no anota nada" "$ENS_T0" "$ENS_T1"; fi
 # 🔴 28-sep-2026 · Y DESDE ESE DIA LA PERDIDA PARA LA SUBIDA. Hasta entonces
 #    este caso esperaba exit 0: fijaba como contrato que la puerta subiera
 #    igual. Ese dia una subida desde una rama anterior a lo que otra sesion

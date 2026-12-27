@@ -1833,20 +1833,24 @@ fi
 #    legitimo, y en una de cada cuatro subidas pasa. Por eso NO es un muro: una
 #    perdida PARA la subida (exit 1, sin subir nada) salvo que se declare con
 #    --pierde-texto "motivo", como --aun-asi, y el historial se lleva las
-#    paginas, cuantas palabras y el motivo. En ensayo sigue sin descargarse nada
-#    y no para: la parada de --subir ocurre antes de la linea que sube, asi que
-#    hace de ensayo de este paso.
+#    paginas, cuantas palabras y el motivo.
+#
+# 🔴 27-dic-2026 · EL ENSAYO TAMBIEN LO MIDE. Hasta hoy se lo saltaba sin decirlo
+#    («la parada de --subir hace de ensayo de este paso»), y desde el 13-dic (L1) el
+#    resumen acababa en «lista cerrada, estas son todas» con este paso sin correr.
+#    Una web de la casa ensayo entera y --subir paro aqui dos veces la misma noche,
+#    con quien aprueba esperando cada vez. Ahora el ensayo compara, ensena TODAS las
+#    paginas con perdida (no las 12 primeras), lo cuenta entre lo que pararia y
+#    sigue. No anota: el historial es de lo publicado.
+texto_anota() { [ "$SUBIR" = 1 ] || return 0; perl "$REF/receipt.pl" --anotar "$1" --repo "$REPO" >/dev/null 2>&1; }
 if [ "$REDIR" = 1 ]; then
   # Retirar el dominio ES quitar todo su texto: a donde va cada pagina lo
   # mide redirects-gate.pl (cada ruta del mapa a su pagina, que contesta 200).
   no_aplica "2-ter · texto del cliente"
-elif [ "$SUBIR" != 1 ]; then
-  :   # en ensayo no se descarga nada
 elif [ ! -f "$REF/same-text.pl" ]; then
   echo
   echo "  2-ter · texto del cliente: no encuentro same-text.pl. NO MEDIDO."
-  perl "$REF/receipt.pl" --anotar "TEXTO no medido: falta same-text.pl" \
-       --repo "$REPO" >/dev/null 2>&1
+  texto_anota "TEXTO no medido: falta same-text.pl"
 else
   linea; echo "  2-ter · ¿se pierde texto del cliente con esta subida?"; linea
   ANT="${TMPDIR:-/tmp}/texto-antes-$$"
@@ -1891,13 +1895,13 @@ else
   done
   if [ "$BAJADAS" = 0 ]; then
     echo "  no he podido bajar ni una pagina servida. NO MEDIDO."
-    perl "$REF/receipt.pl" --anotar "TEXTO no medido: produccion no dio ninguna pagina" \
-         --repo "$REPO" >/dev/null 2>&1
+    texto_anota "TEXTO no medido: produccion no dio ninguna pagina"
   else
     TXT_SALIDA="$(perl "$REF/same-text.pl" "$ANT" "$REPO" 2>&1)"
     TXT_RC=$?
     rm -rf "$ANT"
-    printf '%s\n' "$TXT_SALIDA" | grep -E '^\s*MAL|conservan todas' | head -12 | sed 's/^/  /'
+    printf '%s\n' "$TXT_SALIDA" | grep -E '^\s*MAL|conservan todas' \
+      | head -"$([ "$SUBIR" = 1 ] && echo 12 || echo 500)" | sed 's/^/  /'
     echo "  ($BAJADAS paginas comparadas, $NUEVAS nuevas que no existian antes)"
     TXT_RES="$(printf '%s\n' "$TXT_SALIDA" | grep -o '[0-9]* con perdida' | tail -1)"
     # Las paginas que pierden y cuantas palabras, de TODAS las lineas MAL (la
@@ -1907,12 +1911,17 @@ else
       | paste -sd',' - | sed 's/,/, /g')"
     case "$TXT_RC" in
       0)
-        perl "$REF/receipt.pl" \
-             --anotar "TEXTO $BAJADAS comparadas · ${TXT_RES:-sin recuento} (exit $TXT_RC)" \
-             --repo "$REPO" >/dev/null 2>&1
+        texto_anota "TEXTO $BAJADAS comparadas · ${TXT_RES:-sin recuento} (exit $TXT_RC)"
         ;;
       1)
-        if [ -z "$PIERDE_TEXTO" ]; then
+        if [ -z "$PIERDE_TEXTO" ] && [ "$SUBIR" != 1 ]; then
+          echo
+          echo "  Pierden: ${TXT_PAGS:-(no he podido leer cuales)}"
+          echo "  (ensayo: con --subir esto para la subida, salvo con --pierde-texto \"el motivo\")"
+        elif [ "$SUBIR" != 1 ]; then
+          echo
+          echo "  ensayo: declarado, no pararia. Motivo: $PIERDE_TEXTO"
+        elif [ -z "$PIERDE_TEXTO" ]; then
           echo
           echo "  🔴 NO SUBO: hay paginas que pierden palabras frente a lo que sirve"
           echo "     produccion, y nadie lo ha declarado. No se ha subido nada."
@@ -1929,13 +1938,14 @@ else
           echo "           perl \"$REF/receipt.pl\" --arbol --repo <arbol de tu base>"
           echo "       Si no coinciden, rehaz el cambio sobre lo nuevo y vuelve a medir."
           exit 1
+        else
+          echo
+          echo "  se sube igualmente, declarado. Motivo: $PIERDE_TEXTO"
         fi
-        echo
-        echo "  se sube igualmente, declarado. Motivo: $PIERDE_TEXTO"
-        perl "$REF/receipt.pl" \
-             --anotar "TEXTO $BAJADAS comparadas · ${TXT_RES:-sin recuento} (exit $TXT_RC)" \
-             --repo "$REPO" >/dev/null 2>&1
-        if perl "$REF/receipt.pl" --anotar "PIERDE-TEXTO [${TXT_PAGS:-sin detalle}] $PIERDE_TEXTO" \
+        texto_anota "TEXTO $BAJADAS comparadas · ${TXT_RES:-sin recuento} (exit $TXT_RC)"
+        if [ "$SUBIR" != 1 ]; then
+          :   # el ensayo no declara nada en el historial
+        elif perl "$REF/receipt.pl" --anotar "PIERDE-TEXTO [${TXT_PAGS:-sin detalle}] $PIERDE_TEXTO" \
                 --repo "$REPO" >/dev/null 2>&1; then
           echo "  anotado en el historial: ${TXT_RES:-la perdida}, con las paginas y el motivo."
         else
@@ -1946,8 +1956,7 @@ else
         # Un comparador que revienta no ha medido nada: ni aprueba ni acusa.
         echo "  same-text.pl ha salido con $TXT_RC: no ha podido comparar. NO MEDIDO, y no para."
         printf '%s\n' "$TXT_SALIDA" | grep -v '^[[:space:]]*$' | head -3 | sed 's/^/    /'
-        perl "$REF/receipt.pl" --anotar "TEXTO no medido: same-text.pl salio con $TXT_RC" \
-             --repo "$REPO" >/dev/null 2>&1
+        texto_anota "TEXTO no medido: same-text.pl salio con $TXT_RC"
         ;;
     esac
   fi

@@ -138,6 +138,10 @@ $ bash gates/run-all.sh
 > declared with `--loses-text "the reason"`, which writes the pages, how many words and the
 > reason into the history, like `--anyway`. Fifteen cases, ten of them seen red against the
 > old door.
+> **27-dec:** the rehearsal runs this step too. It used to skip it in silence and still say
+> «lista cerrada», so a site rehearsed in full and then stopped here twice in one night. It now
+> lists every page with a loss, counts the step among what would stop the upload, and writes
+> nothing to the history. Nine more cases.
 
 > **And an eighth time, the same day (1338 → 1351 on a full run; `--fast` does not run the
 > door's bank, so it stays at 812).** Step 2-bis of the door said «La spec y el arbol NO
