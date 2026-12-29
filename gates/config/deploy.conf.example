@@ -53,6 +53,9 @@ UPLOAD=_deploy/upload.sh
 # Which pages get measured for layout and density. Default: the home page only.
 # With this line set, a page the browser could not measure before the upload
 # also stops it, unless the --aun-asi says why.
+# Write each address as the site links it. A page the upload adds or changes is
+# measured, on the live site, at the address the tree's own links use: a site that
+# links privacy.html is measured there, a clean-URL site at /privacy.
 BROWSER_URLS="/ /contact/"
 
 # Where this site takes bookings, besides the platforms the gates already know

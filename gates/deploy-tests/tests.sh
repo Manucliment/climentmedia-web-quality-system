@@ -1183,12 +1183,15 @@ if [ -z "${A4:-}" ] || [ -z "${B4:-}" ] || [ -z "${C4:-}" ] || [ "$A4" -ge "$B4"
 else
   sed -n "${A4},${C4}p" "$PUERTA" > "$RS_BLOQUE"
   mkdir -p "$RS_R/repo/sub" "$RS_R/o"; : > "$RS_R/repo/terms.html"; : > "$RS_R/repo/nueva.html"; : > "$RS_R/repo/contact.html"; : > "$RS_R/repo/caida.html"
+  rs_red() {
+    curl() { case "${!#}" in */terms|*/nueva|*/nueva.html|*/sin-fichero|*/ausente.html) printf 404 ;; */caida) printf 503 ;; */muro) printf 403 ;; *) printf 200 ;; esac; }
+    arbol_lista() { ( cd "$REPO" && find . -name '*.html' | sed 's#^\./##' ); }
+  }
   rs_caso() { # nombre · NAV_ENV · ruta · la URL que TIENE que medirse · 1 si lleva la nota
     local got nota
     rm -f "$RS_R"/o/*
     ( REPO="$RS_R/repo"; SITIO="https://x.test/"; NAV_ENV="$2"; NAV_PARALELO=2; NAV_CFG=""; MARCA_CFG=""; BOTONES_CFG=""
-      . "$RS_BLOQUE"
-      curl() { case "${!#}" in */terms|*/nueva|*/nueva.html|*/sin-fichero) printf 404 ;; */caida) printf 503 ;; *) printf 200 ;; esac; }
+      . "$RS_BLOQUE"; rs_red
       nav_mide() { echo "URL $2" > "$1"; }
       printf '1 %s structure-gate.js 1298 720 c\n2 %s mobile-gate.js 390 844 c\n' "$3" "$3" > "$RS_R/lista"
       nav_corre "$RS_R/o" "$RS_R/lista" )
@@ -1205,8 +1208,75 @@ else
   rs_caso "ruta: un 503 no es un 404" "" /caida "https://x.test/caida" 0
   rs_caso "ruta: sin fichero en el arbol no se inventa un .html" "" /sin-fichero "https://x.test/sin-fichero" 0
   rs_caso "ruta: una carpeta (con barra) no se pregunta" "" /sub/ "https://x.test/sub/" 0
+  # 29-dic-2026 · COMO LA ENLAZA LA WEB. /suave contesta 200 con una pagina de relleno y /muro 403: ninguna
+  #    da 404, asi que se media ahi, donde no llega nadie. La web solo enlaza los .html. Y al reves, una web
+  #    de rutas limpias se queda en la limpia, tambien si un enlace viejo lleva .html.
+  mkdir -p "$RS_R/repo/guias"
+  for f in suave muro limpia ambas rel comentada fuera ausente absoluta; do : > "$RS_R/repo/$f.html"; done
+  cat > "$RS_R/repo/index.html" <<'HTML'
+<a class="x" href="/suave.html?de=pie#a">s</a> <a href='muro.html'>m</a> <a href="/limpia">l</a> <a href="/ambas">a</a>
+<a href="/ambas.html">a</a> <!-- <a href="/comentada.html">c</a> --> <a href="https://otra.test/fuera.html">f</a>
+<a href="/ausente.html">n</a> <a href="https://www.x.test/absoluta.html">z</a> <a href="mailto:a@b.test">x</a>
+HTML
+  echo '<a href="../rel.html">r</a>' > "$RS_R/repo/guias/uno.html"
+  rs_caso "enlazada: la web enlaza /suave.html y /suave da 200 (relleno): se mide /suave.html" "" /suave "https://x.test/suave.html" 1
+  rs_caso "enlazada: con un 403 en la ruta corta, tambien" "" /muro "https://x.test/muro.html" 1
+  rs_caso "enlazada: un enlace relativo (../rel.html) cuenta" "" /rel "https://x.test/rel.html" 1
+  rs_caso "enlazada: un enlace absoluto a este host cuenta" "" /absoluta "https://x.test/absoluta.html" 1
+  rs_caso "enlazada: rutas limpias, se queda en la limpia" "" /limpia "https://x.test/limpia" 0
+  rs_caso "enlazada: si enlaza las dos, se queda en la limpia" "" /ambas "https://x.test/ambas" 0
+  rs_caso "enlazada: un enlace comentado no cuenta" "" /comentada "https://x.test/comentada" 0
+  rs_caso "enlazada: un enlace a otro host no cuenta" "" /fuera "https://x.test/fuera" 0
+  rs_caso "enlazada: si el .html no da 200, no se cambia" "" /ausente "https://x.test/ausente" 0
+  rs_caso "enlazada: el candidato tampoco cambia" "GATE_CANDIDATO=a " /suave "https://x.test/suave" 0
+  # y los formularios, que iban por su cuenta y no preguntaban: /terms da 404
+  rs_form() { # nombre · ruta · URL esperada
+    local got; rm -f "$RS_R"/o/*
+    ( REPO="$RS_R/repo"; SITIO="https://x.test/"; NAV_ENV=""; . "$RS_BLOQUE"; rs_red
+      nav_mide() { echo "URL $2 $3 $4 $5 $6" > "$1"; }
+      nav_formulario "$RS_R/o/f.out" "$2" 390 844 ) 2>/dev/null
+    got="$(grep -h '^URL ' "$RS_R/o/f.out" 2>/dev/null)"
+    if [ "$got" = "URL $3 forms-gate.js 390 844 {\"exigeFormulario\":true}" ]; then ok=$((ok+1)); printf '  PASA  %s\n' "$1"
+    else ko=$((ko+1)); printf '  MAL   %s\n        sale: %s\n' "$1" "$got"; fi
+  }
+  rs_form "formulario: en una web sin rutas limpias se mide en su .html" /terms "https://x.test/terms.html"
+  rs_form "formulario: en una de rutas limpias, en la limpia" /contact "https://x.test/contact"
+  if grep -q 'nav_formulario "$NAV_DIR/' "$PUERTA" && ! grep -q 'nav_mide .*"${SITIO%/}$r" forms-gate' "$PUERTA"; then
+    ok=$((ok+1)); echo "  PASA  formulario: el paso 6 usa nav_formulario"
+  else ko=$((ko+1)); echo "  MAL   formulario: el paso 6 sigue pidiendo la ruta sin preguntar"; fi
 fi
 rm -rf "$RS_BLOQUE" "$RS_R"
+
+# =============================================================================
+#  2-ter: LA PAGINA PUBLICADA DE CADA FICHERO (29-dic-2026). Un host de rutas limpias contesta 301 en
+#  /otra.html: la puerta probaba /otra.html/ y contaba la pagina como NUEVA, sin comparar su texto.
+# =============================================================================
+TB_BLOQUE="$(mktemp -t textobaja-XXXXXXXX)"; TB_D="$(mktemp -d -t textod-XXXXXXXX)"
+A5=$(grep -n '^# >>> texto-baja' "$PUERTA" | head -1 | cut -d: -f1)
+B5=$(grep -n '^# <<< texto-baja' "$PUERTA" | head -1 | cut -d: -f1)
+if [ -z "${A5:-}" ] || [ -z "${B5:-}" ] || [ "$A5" -ge "$B5" ]; then
+  ko=$((ko+1)); echo "  MAL   no encuentro el bloque texto-baja en $PUERTA (marcas movidas o borradas)"
+else
+  sed -n "${A5},${B5}p" "$PUERTA" > "$TB_BLOQUE"
+  tb_caso() { # nombre · fichero del arbol · las rutas que dan 200, entre espacios · la que TIENE que bajarse, o NUEVA
+    local got
+    rm -rf "$TB_D"; mkdir -p "$TB_D"
+    got="$( SITIO="https://x.test"; . "$TB_BLOQUE"
+      curl() { local a u="${!#}" o=""; while [ $# -gt 1 ]; do [ "$1" = -o ] && o="$2"; shift; done
+               a="${u#https://x.test}"; mkdir -p "$(dirname "$o")"; echo "$a" > "$o"
+               case "$TB_200" in *" $a "*) printf 200 ;; *) printf 301 ;; esac; }
+      TB_200=" $3 "; if texto_baja "$2" "$TB_D"; then cat "$TB_D/$2"; else echo NUEVA; fi )"
+    if [ "$got" = "$4" ] && [ -z "$(find "$TB_D" -name '*.tmp')" ]; then ok=$((ok+1)); printf '  PASA  %s\n' "$1"
+    else ko=$((ko+1)); printf '  MAL   %s\n        sale: %s\n' "$1" "$got"; fi
+  }
+  tb_caso "2-ter: rutas limpias (/otra.html da 301): se baja /otra" otra.html "/otra" "/otra"
+  tb_caso "2-ter: sin rutas limpias: se baja /otra.html" otra.html "/otra.html" "/otra.html"
+  tb_caso "2-ter: una carpeta con barra" sub/index.html "/sub/" "/sub/"
+  tb_caso "2-ter: una carpeta sin barra" sub/index.html "/sub" "/sub"
+  tb_caso "2-ter: la portada" index.html "/" "/"
+  tb_caso "2-ter: una pagina que no esta publicada sigue siendo NUEVA" nueva.html "/otra" "NUEVA"
+fi
+rm -rf "$TB_BLOQUE" "$TB_D"
 
 rm -f "$TMP" "$VACIO" "$ANT" "$RET"
 echo

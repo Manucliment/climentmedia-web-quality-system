@@ -1164,22 +1164,56 @@ nav_lee() {      # <fichero> <gate> <ruta> <ancho> -> imprime la linea; NAV_R = 
 #    esa ruta se media tambien produccion. Un host sin URLs limpias solo la tiene en /otra.html:
 #    /terms daba 404 y la puerta media «Page not found» con el ancho cuadrando, en el «igual en
 #    produccion» de D-057 (todo salia NUEVO, o igual sin serlo) y en el paso 6, despues de subir.
-#    Solo se cambia con las tres cosas: la ruta da 404, el fichero .html esta en el arbol y su
-#    .html da 200. Una pagina nueva (404 en las dos), un 5xx o un muro se quedan como estaban.
-ruta_servida() {   # <ruta> -> la misma, o <ruta>.html
-  local r="$1"
+#    Sin saber como la enlaza la web, solo se cambia con las tres cosas: la ruta da 404, el fichero
+#    .html esta en el arbol y su .html da 200. Una pagina nueva (404 en las dos), un 5xx o un muro
+#    se quedan como estaban.
+# 29-dic-2026 · Y MANDA COMO LA ENLAZA LA WEB. El 404 no es la unica forma de no servir /otra: un
+#    host que contesta 200 con una pagina de relleno, un 403 o un 301 a la portada dejaban la medida
+#    en una direccion a la que nadie llega. Si las paginas del arbol enlazan /otra.html y ninguna
+#    /otra, se mide /otra.html (si da 200). Si enlazan /otra, o las dos, vale la regla de arriba.
+rutas_enlazadas() {   # -> las rutas de este sitio que enlazan los <a> del arbol, resueltas, una por linea
+  arbol_lista | grep -E '\.html$' | REPO_RE="$REPO" SITIO_RE="$SITIO" perl -ne '
+    BEGIN { $r = $ENV{REPO_RE}; ($h) = $ENV{SITIO_RE} =~ m{^https?://([^/?#]+)}i; $h = lc($h // ""); $h =~ s/^www\.//; }
+    s/\r?\n$//; my $rel = $_;
+    open my $f, "<:raw", "$r/$rel" or next; my $t = do { local $/; <$f> }; close $f;
+    $t = "" unless defined $t;
+    $t =~ s/<!--.*?-->//gs; $t =~ s/<script\b.*?<\/script>//gis;
+    (my $dir = "/$rel") =~ s{[^/]*$}{};
+    while ($t =~ /<a\b[^>]*?\shref\s*=\s*(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s>"\x27]+))/gi) {
+      my $u = defined $1 ? $1 : defined $2 ? $2 : $3;
+      $u =~ s/^\s+|\s+$//g; $u =~ s/[?#].*//s; next if $u eq "";
+      if ($u =~ s{^(?:https?:)?//([^/]+)}{}i) { (my $o = lc $1) =~ s/^www\.//; next if $o ne $h; $u = "/" if $u eq ""; }
+      next if $u =~ /^[a-z][a-z0-9+.-]*:/i;
+      $u = "$dir$u" if $u !~ m{^/};
+      my @p; for my $s (split m{/}, $u, -1) { next if $s eq "."; if ($s eq "..") { pop @p if @p > 1; next } push @p, $s }
+      my $n = join "/", @p; print "$n\n" unless $v{$n}++;
+    }'
+}
+ruta_servida() {   # <ruta> -> la misma, o <ruta>.html · usa RUTAS_ENL (rutas_enlazadas) si esta puesta
+  local r="$1" cambia=0
   case "$r" in */|*.html) printf '%s\n' "$r"; return 0 ;; esac
-  if [ -f "$REPO/${r#/}.html" ] \
-     && [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 "${SITIO%/}$r" 2>/dev/null)" = 404 ] \
-     && [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 "${SITIO%/}$r.html" 2>/dev/null)" = 200 ]; then
-    r="$r.html"
+  if [ -f "$REPO/${r#/}.html" ]; then
+    if grep -qxF -- "$r.html" <<< "${RUTAS_ENL:-}" && ! grep -qxF -- "$r" <<< "${RUTAS_ENL:-}"; then cambia=1
+    elif [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 "${SITIO%/}$r" 2>/dev/null)" = 404 ]; then cambia=1; fi
+    if [ "$cambia" = 1 ] && [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 "${SITIO%/}$r.html" 2>/dev/null)" = 200 ]; then r="$r.html"; fi
   fi
   printf '%s\n' "$r"
+}
+nav_nota_ruta() {  # <fichero de la medida> <ruta pedida> <ruta medida>
+  [ "$2" = "$3" ] || echo "NAV-NOTA: medida en $3, que es donde la sirve o la enlaza la web (no en $2)" >> "$1"
+}
+nav_formulario() {  # <fichero de salida> <ruta> <ancho> <alto> · forms-gate de una pagina PUBLICADA, en su direccion
+  local rp
+  [ -n "${RUTAS_ENL+x}" ] || RUTAS_ENL="$(rutas_enlazadas)"
+  rp="$(ruta_servida "$2")"
+  nav_mide "$1" "${SITIO%/}$rp" forms-gate.js "$3" "$4" '{"exigeFormulario":true}'
+  nav_nota_ruta "$1" "$2" "$rp"
 }
 # <<< ruta-servida
 
 nav_corre() {    # <dir> <lista: n ruta gate ancho alto conCfg>  -> mide en paralelo, cada una en <dir>/<n>.out
   local n r g w h c rp rs rant=""
+  [ -n "$NAV_ENV" ] || [ -n "${RUTAS_ENL+x}" ] || RUTAS_ENL="$(rutas_enlazadas)"   # una vez, no por ruta
   while read -r n r g w h c; do
     # `wait -n` es de bash 4.3; sin el (bash 3 de macOS) se espera a todas: mas lento, igual de correcto
     while [ "$(jobs -rp | wc -l)" -ge "$NAV_PARALELO" ]; do wait -n 2>/dev/null || wait; done
@@ -1187,7 +1221,7 @@ nav_corre() {    # <dir> <lista: n ruta gate ancho alto conCfg>  -> mide en para
     rp="$r"
     if [ -z "$NAV_ENV" ]; then [ "$r" = "$rant" ] || { rs="$(ruta_servida "$r")"; rant="$r"; }; rp="$rs"; fi
     { nav_mide "$1/$n.out" "${SITIO%/}$rp" "$g" "$w" "$h" "$( [ "$c" = c ] && printf '%s' "$NAV_CFG"; [ "$c" = m ] && printf '%s' "$MARCA_CFG"; [ "$c" = b ] && printf '%s' "$BOTONES_CFG" )"
-      [ "$rp" = "$r" ] || echo "NAV-NOTA: medida en $rp, que es donde se sirve ($r da 404)" >> "$1/$n.out"; } &
+      nav_nota_ruta "$1/$n.out" "$r" "$rp"; } &
   done < "$2"
   wait
 }
@@ -1843,6 +1877,30 @@ fi
 #    paginas con perdida (no las 12 primeras), lo cuenta entre lo que pararia y
 #    sigue. No anota: el historial es de lo publicado.
 texto_anota() { [ "$SUBIR" = 1 ] || return 0; perl "$REF/receipt.pl" --anotar "$1" --repo "$REPO" >/dev/null 2>&1; }
+# >>> texto-baja · la pagina publicada de un fichero del arbol (deploy-tests/tests.sh ejecuta estos bytes)
+# 🔴 LA BARRA FINAL NO ES UNIVERSAL, y darla por hecha convierte el 2-ter en decoracion. Medido el
+#    17-ago en el primer despliegue real: site-c usa barra final y comparo 31 de 31; site-a NO la usa
+#    -su .htaccess lleva `DirectorySlash Off`- y comparo **1 de 19**, informando «0 con perdida»: no
+#    encontraba las paginas, contaba 18 como NUEVAS, y se leia como un aprobado. Se prueba la otra
+#    forma antes de darla por nueva, y no se elige por configuracion a proposito: una convencion
+#    declarada y equivocada vuelve a mentir; un 200 no.
+# 29-dic-2026 · Y CON otra.html, LA OTRA FORMA ES /otra. Se probaba /otra.html/ : en un host de rutas
+#    limpias que contesta 301 a /otra, la pagina se contaba como NUEVA y su texto no se comparaba.
+texto_baja() {   # <fichero del arbol> <carpeta de destino> -> 0 si la ha bajado
+  local rel="$1" d="$2" ruta rutas cod
+  case "$rel" in
+    index.html)   rutas="/" ;;
+    */index.html) rutas="/${rel%/index.html}/ /${rel%/index.html}" ;;
+    *)            rutas="/$rel /${rel%.html}" ;;
+  esac
+  for ruta in $rutas; do
+    cod="$(curl -s -o "$d/$rel.tmp" -w '%{http_code}' --max-time 25 --create-dirs "${SITIO%/}$ruta" 2>/dev/null)"
+    [ "$cod" = 200 ] && { mkdir -p "$(dirname "$d/$rel")"; mv "$d/$rel.tmp" "$d/$rel"; return 0; }
+  done
+  rm -f "$d/$rel.tmp"
+  return 1
+}
+# <<< texto-baja
 if [ "$REDIR" = 1 ]; then
   # Retirar el dominio ES quitar todo su texto: a donde va cada pagina lo
   # mide redirects-gate.pl (cada ruta del mapa a su pagina, que contesta 200).
@@ -1860,38 +1918,7 @@ else
   # una pagina nueva no puede perder palabras.
   for rel in $(perl "$REF/receipt.pl" --arbol --listar --repo "$REPO" 2>/dev/null \
                | awk '$3 ~ /\.html$/ {print $3}'); do
-    # index.html -> /   ·   sub/index.html -> /sub/   ·   otra.html -> /otra.html
-    case "$rel" in
-      index.html)   ruta="/" ;;
-      */index.html) ruta="/${rel%/index.html}/" ;;
-      *)            ruta="/$rel" ;;
-    esac
-    cod="$(curl -s -o "$ANT/$rel.tmp" -w '%{http_code}' --max-time 25 \
-           --create-dirs "${SITIO%/}$ruta" 2>/dev/null)"
-    # 🔴 LA BARRA FINAL NO ES UNIVERSAL, y darla por hecha convierte este paso
-    #    en decoracion. Medido el 17-ago en el primer despliegue real: site-c usa
-    #    barra final y comparo 31 de 31; site-a NO la usa -su .htaccess lleva
-    #    `DirectorySlash Off`- y comparo **1 de 19**, informando «0 con perdida».
-    #    O sea: el check no encontraba las paginas, contaba 18 como NUEVAS, y el
-    #    resultado se leia como un aprobado. Exactamente el fallo que este paso
-    #    existe para evitar, cometido por el paso.
-    #    Se prueba la otra forma antes de darla por nueva. No se elige por
-    #    configuracion a proposito: una convencion declarada y equivocada vuelve
-    #    a mentir; un 200 no.
-    if [ "$cod" != 200 ] && [ "$ruta" != "/" ]; then
-      case "$ruta" in
-        */) alt="${ruta%/}" ;;
-        *)  alt="$ruta/" ;;
-      esac
-      cod="$(curl -s -o "$ANT/$rel.tmp" -w '%{http_code}' --max-time 25 \
-             --create-dirs "${SITIO%/}$alt" 2>/dev/null)"
-    fi
-    if [ "$cod" = 200 ]; then
-      mkdir -p "$(dirname "$ANT/$rel")"; mv "$ANT/$rel.tmp" "$ANT/$rel"
-      BAJADAS=$((BAJADAS+1))
-    else
-      rm -f "$ANT/$rel.tmp"; NUEVAS=$((NUEVAS+1))
-    fi
+    if texto_baja "$rel" "$ANT"; then BAJADAS=$((BAJADAS+1)); else NUEVAS=$((NUEVAS+1)); fi
   done
   if [ "$BAJADAS" = 0 ]; then
     echo "  no he podido bajar ni una pagina servida. NO MEDIDO."
@@ -2971,7 +2998,7 @@ else
   for r in $URLS_FORM; do
     for w in "1298 720" "390 844"; do
       NAV_N=$((NAV_N+1))
-      nav_mide "$NAV_DIR/$NAV_N.out" "${SITIO%/}$r" forms-gate.js ${w% *} ${w#* } '{"exigeFormulario":true}'
+      nav_formulario "$NAV_DIR/$NAV_N.out" "$r" ${w% *} ${w#* }
       nav_lee "$NAV_DIR/$NAV_N.out" forms-gate.js "$r" "${w% *}"
       case "$NAV_R" in
         PASA)  NAV_MIRADAS=$((NAV_MIRADAS+1)) ;;
