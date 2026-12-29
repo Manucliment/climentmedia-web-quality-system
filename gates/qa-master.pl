@@ -5954,12 +5954,14 @@ sub lente_medicion {
         #      va DESPUES del plazo es el motivo de guardar, y ese vale);
         #    - pegado a una cookie o a una compra no cuenta.
         #    Tras un descarte se reintenta desde la letra siguiente: el primer disparador no se come al bueno.
+        #    29-dic-2026 · Y LAS SEMANAS, con las mismas barreras que los dias: «kept for 6 weeks» y «durante 6
+        #    semanas» salian «sin plazo», y «respond within 2 weeks» o «durante 2 semanas puedes desistir» no lo son.
         # Y LOS ACENTOS. El texto llega en bytes y estos literales son caracteres (`use utf8`): un «días» escrito
         #    tal cual no casa nunca. Por eso «2 años» y «três meses» salian «sin plazo» desde que se escribieron;
         #    se vieron al probar «30 días». Fixtures med-plazo-anos y med-plazo-tres-meses, vistas en ROJO antes.
         my $DISP_DIA = qr/durante|pendant|conserv|bewaar|bewaren|bewaard|gewist|verwijderd|keep|kept|retain|retention|stored/i;
         my $NUM_DIA  = qr/(?:$NUM|$NUM_NL|catorce|catorze|quatorze|fourteen|veertien|quince|quinze|fifteen|vijftien|veinte|vingt|vinte|twenty|twintig|treinta|trente|trinta|thirty|dertig|sesenta|sessenta|soixante|sixty|zestig|noventa|ninety|negentig)/i;
-        my $DIAS     = qr/\b$NUM_DIA\b(?:\s*(?:d(?:i|í|\xc3\xad|&iacute;)as|jours|days|dagen)|-day)\b(?!\s+(?:h\S{1,8}biles|laborables|\S{1,8}teis|ouvr))/i;
+        my $DIAS     = qr/\b$NUM_DIA\b(?:\s*(?:d(?:i|í|\xc3\xad|&iacute;)as|jours|days|dagen|semanas|semaines|weeks|weken)|-(?:day|week))\b(?!\s+(?:h\S{1,8}biles|laborables|\S{1,8}teis|ouvr))/i;
         my $RESPUESTA = qr/\b(?:respond|r\S{1,8}pond|response|respuesta|resposta|r\S{1,8}ponse|reply|answer|contest|beantwoord|reageren|reactie)/i;
         my $AJENO    = qr/cookie|desist|withdraw|\br\S{1,8}tract|herroep|annul|cancel|rembours|refund|reembols|devoluc|garant|trial/i;
         my $plazo_dias = 0;
@@ -5988,18 +5990,31 @@ sub lente_medicion {
         #    respondemos en un mes»): ese mes es lo que tardas en contestar. Asi que van con barrera propia,
         #    como los dias: fuera si el tramo trae una respuesta, una peticion o un derecho, o algo ajeno.
         #    Fixtures med-plazo-es-borrar (PASA, visto en ROJO antes), -sin-plazo y -derecho (FALLO).
-        my $BORRA   = qr/\b(?:borr|elimin|suprim)\w*/i;
-        my $PIDE    = qr/derecho|solicit|\bped(?:ir|irnos|ido)|p\S{1,8}denos|puedes|podr\S{1,4}s/i;
+        # 29-dic-2026 · Y EN INGLES, Y EN DIAS O SEMANAS. «deleted after 30 days» y «los borramos a los 30 días»
+        #    salian «sin plazo»: en ingles no habia ningun verbo de borrar, y los de español solo miraban meses y
+        #    años. Lo nuevo mira ademas lo que va DETRAS del plazo: «we delete your data within 30 days of your
+        #    request» es lo que tardas en contestar un derecho, y «after 30 days we delete the cookie», una cookie.
+        #    Fixtures med-dias-en-borrar, -es-borrar, med-semanas-* (PASA, vistos en ROJO antes) y sus -derecho.
+        my $BORRA_EN = qr/\b(?:delet(?:e|es|ed|ing|ion)|eras(?:e|es|ed|ing|ure)|purg(?:e|es|ed|ing)|removed)\b/i;
+        my $BORRA   = qr/(?:\b(?:borr|elimin|suprim)\w*|$BORRA_EN)/i;
+        my $PIDE    = qr/derecho|solicit|\bped(?:ir|irnos|ido)|p\S{1,8}denos|puedes|podr\S{1,4}s|\brights?\b|\brequest|\bask\b|\byou\s+(?:can|may)\b|\b(?:e-?mail|write\s+to|contact)\s+us\s+and\b/i;
+        my $PLAZO_B = qr/(?:\b(?:$NUM)\b\s*(?:$UNID)\b|$DIAS)/i;
         my $plazo_borra = 0;
-        BORRA: for my $re (qr/$BORRA[^.]{0,80}?\b(?:$NUM)\b\s*(?:$UNID)\b/, qr/\b(?:$NUM)\b\s*(?:$UNID)\b[^.]{0,80}?$BORRA/) {
+        BORRA: for my $re (qr/$BORRA[^.]{0,80}?$PLAZO_B/, qr/$PLAZO_B[^.]{0,80}?$BORRA/) {
             pos($pol2) = 0;
             while ($pol2 =~ /$re/g) {
                 my ($ini, $fin) = ($-[0], $+[0]);
                 my $tramo = substr($pol2, $ini, $fin - $ini);
                 my $antes = substr($pol2, $ini > 60 ? $ini - 60 : 0, $ini > 60 ? 60 : $ini);
                 $antes =~ s/.*\.//s;
+                my $luego = '';
+                if ($tramo =~ $DIAS || $tramo =~ $BORRA_EN) {
+                    $luego = substr($pol2, $fin, 60);
+                    $luego =~ s/\..*//s;
+                }
                 if ($tramo =~ $RESPUESTA || $tramo =~ $PIDE || $tramo =~ $AJENO
-                    || $antes =~ $PIDE || $antes =~ $AJENO) {
+                    || $antes =~ $PIDE || $antes =~ $AJENO
+                    || $luego =~ $PIDE || $luego =~ /cookie/i) {
                     pos($pol2) = $ini + 1;
                     next;
                 }
@@ -6013,7 +6028,7 @@ sub lente_medicion {
          || $plazo_dias || $plazo_borra)
           ? pasa(lente=>'MEDICION', id=>'MED-09', titulo=>'plazo de conservacion declarado')
           : fallo(lente=>'MEDICION', id=>'MED-09', titulo=>'sin plazo de conservacion de los datos del formulario',
-                  umbral=>'un plazo escrito, en dias, meses o años, y un borrado que lo cumpla',
+                  umbral=>'un plazo escrito, en dias, semanas, meses o años, y un borrado que lo cumpla',
                   proc=>'PC3 · 4 receptores nuestros escriben nombre, telefono, email, IP y texto libre en _leads/*.jsonl: CERO purga y CERO plazo en los cuatro. En site-a y site-d ese texto libre puede ser dato de salud (categoria especial del RGPD)',
                   hacer=>'un plazo en la politica y un cron de purga. Horas de trabajo, y hoy es el riesgo legal mas grande que tenemos');
     }

@@ -3341,6 +3341,22 @@ for par in "med-dias-prazo-respuesta|«no prazo de 30 dias» es lo que tardas en
   espera "MED-09 · ${par#*|}, FALLO" FALLO MED-09 \
          perl $QA https://climentmedia.com --repo "fixtures-lenses/${par%%|*}" --candidato --una-sola --solo medicion --sin-recibo
 done
+# 🔴 29-dic-2026 · LAS SEMANAS, Y BORRAR A LOS TANTOS DIAS. «kept for six weeks», «deleted after 30 days» y
+#    «se borran a los 30 días» salian «sin plazo». Los cuatro primeros, vistos en ROJO contra el gate anterior.
+for par in "med-semanas-en|«kept for six weeks»" "med-semanas-es|«durante 6 semanas»" \
+           "med-dias-en-borrar|«deleted after 30 days»" "med-dias-es-borrar|«se borran a los 30 días»"; do
+  espera "MED-09 · ${par#*|}, PASA" PASA MED-09 \
+         perl $QA https://climentmedia.com --repo "fixtures-lenses/${par%%|*}" --candidato --una-sola --solo medicion --sin-recibo
+done
+#    Los que tienen que seguir en FALLO: cada uno pasa a PASA si se apaga su barrera (visto).
+for par in "med-semanas-respuesta|«respond within 2 weeks»" "med-semanas-desistimiento|«durante 2 semanas puedes desistir»" \
+           "med-dias-en-borrar-derecho|«delete … within 30 days of your request»" \
+           "med-dias-es-borrar-derecho|«eliminamos … en 30 días desde que lo solicites»" \
+           "med-dias-en-borrar-cookie|«after 30 days we delete the cookie»" \
+           "med-semanas-sueltas|«closed 2 weeks» en otra frase no es un plazo"; do
+  espera "MED-09 · ${par#*|}, FALLO" FALLO MED-09 \
+         perl $QA https://climentmedia.com --repo "fixtures-lenses/${par%%|*}" --candidato --una-sola --solo medicion --sin-recibo
+done
 # 🔴 MED-11 · cada pulsacion de mas era un correo duplicado a la clinica y una
 #    conversion de mas en su cuenta de Ads.
 espera "MED-11 · sin guarda de doble envio, FALLA"       FALLO MED-11 \
