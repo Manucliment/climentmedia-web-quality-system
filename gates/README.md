@@ -839,7 +839,7 @@ without blocking. Why the order changed is trap §89.
 | Program | What it does |
 |---|---|
 | `qa-master.pl` | The master gate. Five lenses over a page or a tree, and it writes the receipt. |
-| `deploy.sh` | The door. No valid receipt, no upload. Before the upload line it checks that the uploader's package carries nothing the receipt did not seal (step 1-ter-b), runs the browser gates on the candidate (step 1-quater) and a FAIL stops it, and it will not repeat another session's upload of the same site within 15 minutes; after, it checks what is served, page by page for the pages it added or changed, and closes with one line: PASS, FAIL or NOT MEASURED. |
+| `deploy.sh` | The door. No valid receipt, no upload. Before the upload line it checks that the uploader's package carries nothing the receipt did not seal (step 1-ter-b), runs the browser gates on the candidate (step 1-quater) and a FAIL stops it, and it will not repeat another session's upload of the same site within 15 minutes; after, it checks what is served, page by page for the pages it added or changed, and closes with one line: PASS, FAIL or NOT MEASURED. `--retire` takes away what a past upload left behind; a file with a 301 on top needs that redirect declared (`REDIRECTED`) and the uploader's word that the disk no longer has it. |
 | `receipt.pl` | Writes, verifies and records receipts; owns the deploy history. |
 | `d057.pl` | The door's question for a red receipt of the CANDIDATE: is each FAIL and NOT VERIFIED old (the same in production, measured now with the same `qa-master`, instance by instance) and does a dated row with an owner fix it? PASS, STOP or NOT MEASURED, finding by finding, signed "D-057" (since 2026-11-06). With `--browser`, the same question for each FAIL of the browser gates in step 1-quater, against the same measurement on production. |
 | `redirects-gate.pl` | The gate of a tree that only redirects: a retired domain whose docroot is a `robots.txt` and an `.htaccess` sending every mapped path to its new page and everything else to the home page, with 301. `--candidate` simulates the rules in order (RED-01..08: every WordPress and PHP path ends in a redirect, nothing it lets through is outside the tree, no rule is shadowed, the last one is an unconditional catch-all), asks every target for a 200 (RED-09) and writes a receipt of `TIPO: REDIRECCIONES` whose five page lenses read `NO APLICA`. `--served` asks the domain itself (RED-10); the door runs it after the upload (step 4-ter) and a wrong answer stops it. Declared with `ARBOL=redirecciones` (`TREE=redirects`) in `deploy.conf`. Fail-closed: `RewriteCond`, mod_alias and internal rewrites are failures, not warnings. |
@@ -977,6 +977,7 @@ and neither can break an existing invocation.
 | `--anyway` | `--aun-asi` |
 | `--again` | `--otra-vez` |
 | `--stop` | `--parar` |
+| `--retire` | `--retirar` |
 | `--loses-text` | `--pierde-texto` |
 | `--hours` | `--horas` |
 

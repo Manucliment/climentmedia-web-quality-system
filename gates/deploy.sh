@@ -504,6 +504,70 @@ if [ "$VER_SUBIDA" = 1 ]; then
   exit $RC
 fi
 
+# >>> redireccion-declarada (marca del banco deploy-tests: no la muevas sin moverlo)
+# ── UN FICHERO RETIRADO QUE TIENE UNA REDIRECCION 301 ENCIMA (29-dic-2026) ─────
+#    Una pagina vieja se retira del arbol y el servidor manda su URL a la nueva con un 301.
+#    El fichero sigue en el disco, tapado: vuelve a salir el dia que alguien toque esa regla.
+#    --retirar no podia quitarlo: despues pide un 4xx, y el servidor sigue dando el 301, asi
+#    que quitarlo bien y no quitarlo se leian igual. Se admite solo con las tres cosas:
+#      1 · la web lo declara en deploy.conf, fichero a fichero y con su destino:
+#            REDIRIGIDOS="vieja/index.html=/nueva/ otra.html=/x/"   (REDIRECTED)
+#      2 · el sitio contesta 301 o 308 hasta ESE destino, antes y despues de quitarlo;
+#      3 · el subidor mira el disco: `--comprobar-retirado LISTA` escribe una linea por ruta,
+#          «AUSENTE ruta» o «PRESENTE ruta», y sale 0. Un 301 no dice si el fichero esta.
+#    Lo no declarado sigue como siempre: tiene que dar 4xx.
+REDIRIGIDOS="${REDIRIGIDOS:-${REDIRECTED:-}}"
+redir_destino() {  # <fichero> -> su destino declarado, como URL entera (vacio: no declarado)
+  local par d
+  case "/$1/" in */../*|//*) return 0 ;; esac   # una ruta con «..» no es de este arbol
+  for par in ${REDIRIGIDOS:-}; do
+    [ "${par%%=*}" = "$1" ] && [ "$par" != "$1" ] || continue
+    d="${par#*=}"
+    case "$d" in http://*|https://*) printf '%s\n' "$d" ;; /*) printf '%s%s\n' "${SITIO%/}" "$d" ;; esac
+    return 0
+  done
+}
+redir_sigue() {  # <url> <destino> -> 0 si llega solo con 301/308 · deja REDIR_VISTO
+  local u="$1" i sal cod sig
+  REDIR_VISTO=""
+  for i in 1 2 3 4 5; do
+    [ "$u" = "$2" ] && [ "$i" -gt 1 ] && return 0
+    # al ORIGEN, como el resto de --retirar: consulta nueva, y fuera de la direccion que se compara
+    sal="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 -A 'Mozilla/5.0' "$u?retirado=$(date +%s)" 2>/dev/null)"
+    cod="${sal%% *}"; sig="$(printf '%s' "${sal#* }" | sed -E 's/[?&]retirado=[0-9]+$//')"
+    REDIR_VISTO="$cod${sig:+ -> $sig}"
+    case "$cod" in 301|308) ;; *) return 1 ;; esac
+    [ -n "$sig" ] || return 1
+    u="$sig"
+  done
+  return 1
+}
+redir_tapa() {  # <fichero> <destino> [antes] -> 0 si su direccion publica llega al destino y el fichero no se sirve por la
+                #   larga (/vieja/index.html). Con «antes», la larga no se mira: quitarlo es justo lo que la arregla
+  local pub="$1"
+  case "/$1" in */index.html) pub="${1%index.html}" ;; esac
+  [ "${SITIO%/}/$pub" != "$2" ] && [ "${SITIO%/}/$1" != "$2" ] || { REDIR_VISTO="el destino es la misma direccion"; return 1; }
+  redir_sigue "${SITIO%/}/$pub" "$2" || return 1
+  [ "$pub" = "$1" ] || [ "${3:-}" = antes ] && return 0
+  REDIR_VISTO="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -A 'Mozilla/5.0' "${SITIO%/}/$1?retirado=$(date +%s)" 2>/dev/null)"
+  case "$REDIR_VISTO" in 301|308|404|410) return 0 ;; esac
+  return 1
+}
+disco_sabe() { [ "${SUBIDA_ENSAYO:-0}" = 1 ] && [ -n "${SUBIDA:-}" ] && [ -f "$REPO/$SUBIDA" ] && grep -q -- '--comprobar-retirado' "$REPO/$SUBIDA"; }
+disco_mira() {  # <fichero con rutas> -> DISCO: lo que el subidor dice de cada una (vacio si no sabe o falla)
+  DISCO=""
+  disco_sabe && [ -s "$1" ] || return 0
+  DISCO="$(bash "$REPO/$SUBIDA" --comprobar-retirado "$1" 2>/dev/null)" || DISCO=""
+  DISCO="$(printf '%s\n' "$DISCO" | tr -d '\r')"
+}
+disco_dice() {  # <fichero> -> AUSENTE | PRESENTE | NO MEDIDO (sin linea, o con las dos)
+  local a=0 p=0
+  grep -qxF -- "AUSENTE $1" <<< "${DISCO:-}" && a=1
+  grep -qxF -- "PRESENTE $1" <<< "${DISCO:-}" && p=1
+  case "$a$p" in 10) echo AUSENTE ;; 01) echo PRESENTE ;; *) echo "NO MEDIDO" ;; esac
+}
+# <<< redireccion-declarada
+
 # ── modo «retirar lo que sobra» (11-nov-2026, t-20261110-rt4int, sí de Manuel) ─
 #    El paso 4-bis dice QUE sobra (estaba en el despliegue anterior, ya no esta en
 #    el arbol y produccion lo sigue sirviendo) y lo apunta en _deploy/.retirar.txt.
@@ -514,7 +578,8 @@ fi
 #        docroot, asi que se devuelve con un mv. Es el subidor quien tiene las
 #        credenciales; si no declara que sabe retirar, aqui no se hace nada;
 #      · sin --subir es EN SECO (el subidor con --ensayo); con --subir mueve y
-#        despues vuelve a pedir cada ruta: tiene que dar 4xx.
+#        despues vuelve a pedir cada ruta: tiene que dar 4xx. Con una redireccion 301
+#        encima, solo si esta declarada y el disco dice que ya no esta (bloque de arriba).
 #    Por que no se borra «lo que no este en el arbol» del docroot: hay ficheros
 #    legitimos que no estan en el arbol (receptores, leads escritos en ejecucion).
 #    Solo se retira lo que ESTE sistema subio una vez y dejo de subir.
@@ -532,11 +597,14 @@ if [ "$RETIRAR" = 1 ]; then
   [ -s "$LISTA_R" ] || { echo "  no hay $LISTA_R: no hay nada apuntado para retirar."; exit 0; }
   HOY_R="$(mktemp -t arbol-XXXXXXXX)"; VALIDAS="$(mktemp -t retirar-XXXXXXXX)"
   # con --subir ya hay un trap (en_curso_fin, el cerrojo de la puerta): se encadena, no se pisa
-  if [ "$SUBIR" = 1 ]; then trap 'rm -f "$HOY_R" "$VALIDAS"; en_curso_fin' EXIT; else trap 'rm -f "$HOY_R" "$VALIDAS"' EXIT; fi
+  if [ "$SUBIR" = 1 ]; then trap 'rm -f "$HOY_R" "$VALIDAS" "$VALIDAS.red"; en_curso_fin' EXIT; else trap 'rm -f "$HOY_R" "$VALIDAS" "$VALIDAS.red"' EXIT; fi
   perl "$REF/receipt.pl" --arbol --listar --repo "$REPO" 2>/dev/null \
     | sed -nE 's/^[0-9a-f]+[[:space:]]+[0-9]+[[:space:]]+//p' | LC_ALL=C sort > "$HOY_R"
   [ -s "$HOY_R" ] || { echo "  NO MEDIDO: no se pudo listar el arbol de hoy. No se retira nada."; exit 3; }
   MAL_R=0
+  RED_R="$VALIDAS.red"; : > "$RED_R"   # de lo apuntado, lo que tiene su 301 declarado: se mira en el disco
+  while IFS= read -r f || [ -n "$f" ]; do f="${f%$'\r'}"; [ -n "$f" ] && [ -n "$(redir_destino "$f")" ] && printf '%s\n' "$f" >> "$RED_R"; done < "$LISTA_R"
+  disco_mira "$RED_R"
   while IFS= read -r f || [ -n "$f" ]; do
     f="${f%$'\r'}"
     case "$f" in ''|'#'*) continue ;; esac
@@ -544,17 +612,33 @@ if [ "$RETIRAR" = 1 ]; then
       echo "    🔴 RECHAZADA (forma): $f"; MAL_R=1; continue
     fi
     if grep -Fxq -- "$f" "$HOY_R"; then echo "    🔴 RECHAZADA (sigue en el arbol): $f"; MAL_R=1; continue; fi
+    dest="$(redir_destino "$f")"
+    if [ -n "$dest" ]; then
+      if ! redir_tapa "$f" "$dest" antes; then
+        echo "    🔴 RECHAZADA (el 301 declarado no es lo que contesta el sitio): $f"
+        echo "         declarado $dest · contesta $REDIR_VISTO"; MAL_R=1; continue
+      fi
+      case "$(disco_dice "$f")" in
+        PRESENTE) echo "       301  $f  → tapado por su redireccion a $dest y en el disco: se retira"; printf '%s\n' "$f" >> "$VALIDAS" ;;
+        AUSENTE)  if redir_tapa "$f" "$dest"; then echo "       301  $f  → redirige a $dest y ya no esta en el disco, nada que hacer"
+                  else echo "    ⚠ $f  → el subidor dice AUSENTE y el sitio contesta $REDIR_VISTO en /$f: NO MEDIDO, no se toca"; MAL_R=1; fi ;;
+        *) echo "    ⚠ 301  $f  → NO MEDIDO, no se toca: con una redireccion encima solo el disco dice si esta."
+           echo "         El subidor tiene que saber --comprobar-retirado LISTA (AUSENTE ruta | PRESENTE ruta)."; MAL_R=1 ;;
+      esac
+      continue
+    fi
     # al ORIGEN (consulta nueva, salta la cache del CDN): lo que importa es lo que hay en el docroot
     cod="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -A 'Mozilla/5.0' "$SITIO/$f?retirado=$(date +%s)" 2>/dev/null)"
     case "$cod" in
-      2*|3*) echo "       $cod  $f  → se retira"; printf '%s\n' "$f" >> "$VALIDAS" ;;
+      2*|3*) echo "       $cod  $f  → se retira"; printf '%s\n' "$f" >> "$VALIDAS"
+             case "$cod" in 3*) echo "           (una redireccion sin declarar: si sigue ahi despues, saldra como «SIGUE». Ver REDIRIGIDOS)" ;; esac ;;
       404|410) echo "       $cod  $f  → ya no se sirve, nada que hacer" ;;
       *) echo "    ⚠ $cod  $f  → NO MEDIDO, no se toca"; MAL_R=1 ;;
     esac
   done < "$LISTA_R"
   [ "$MAL_R" = 0 ] || { echo; echo "  Hay rutas rechazadas o sin medir: no se retira NINGUNA. Corrige $LISTA_R."; exit 1; }
   N_R="$(grep -c . "$VALIDAS" 2>/dev/null)"; N_R="${N_R:-0}"   # grep -c ya imprime 0 (y sale con 1): sin «|| echo 0»
-  [ "$N_R" -gt 0 ] || { echo "  Nada que retirar: todo lo apuntado ya da 4xx."; rm -f "$LISTA_R"; exit 0; }
+  [ "$N_R" -gt 0 ] || { echo "  Nada que retirar: todo lo apuntado ya da 4xx o ya no esta en el disco."; rm -f "$LISTA_R"; exit 0; }
   if [ "$SUBIR" != 1 ]; then
     echo; echo "  EN SECO ($N_R ruta(s)). Lo que haria el subidor:"
     bash "$REPO/$SUBIDA" --ensayo --retirar "$VALIDAS"; RC=$?
@@ -569,7 +653,15 @@ if [ "$RETIRAR" = 1 ]; then
   # origen ya daba 404 y el CDN seguia sirviendo la copia (HIT, max-age de un año). El
   # veredicto es el del origen; lo del CDN se dice aparte, porque se arregla purgando.
   SIGUEN=0; CACHE=0
+  disco_mira "$RED_R"   # otra vez, ya quitados: lo de antes no vale
   while IFS= read -r f; do
+    dest="$(redir_destino "$f")"
+    if [ -n "$dest" ]; then
+      disco="$(disco_dice "$f")"
+      if redir_tapa "$f" "$dest" && [ "$disco" = AUSENTE ]; then echo "       301  $f  ✓ redirige a $dest y ya no esta en el disco"
+      else echo "    🔴 $f  no se puede dar por retirado: contesta $REDIR_VISTO · en el disco: $disco"; SIGUEN=$((SIGUEN+1)); fi
+      continue
+    fi
     org="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -A 'Mozilla/5.0' "$SITIO/$f?retirado=$(date +%s)" 2>/dev/null)"
     cdn="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -A 'Mozilla/5.0' "$SITIO/$f" 2>/dev/null)"
     case "$org" in
@@ -585,7 +677,7 @@ if [ "$RETIRAR" = 1 ]; then
     echo; echo "  RESULTADO OK: $N_R retirado(s). Lista vaciada. La vuelta atras la imprime el subidor."
     exit 0
   fi
-  echo; echo "  RESULTADO MAL: $SIGUEN de $N_R siguen servidos. La lista se conserva."; exit 1
+  echo; echo "  RESULTADO MAL: $SIGUEN de $N_R siguen servidos o en el disco. La lista se conserva."; exit 1
 fi
 
 # ── modo «solo verificar lo servido» ─────────────────────────────────────────
@@ -2687,11 +2779,21 @@ elif [ ! -s "$RETIRADAS" ]; then
   echo "  ningun fichero se ha retirado del arbol desde el despliegue anterior."
 else
   N_RET="$(grep -c . "$RETIRADAS")"
-  VIVAS=0
+  VIVAS=0; TAPADAS=0
+  DISCO=""; [ -z "${REDIRIGIDOS:-}" ] || disco_mira "$RETIRADAS"
   echo "  $N_RET fichero(s) estaban en el despliegue anterior y ya no en el arbol."
   echo "  Se pide cada uno a produccion:"
   while IFS= read -r f; do
     [ -n "$f" ] || continue
+    dest="$(redir_destino "$f")"
+    if [ -n "$dest" ] && redir_tapa "$f" "$dest"; then   # su 301 declarado contesta: no se sirve. ¿Esta en el disco?
+      disco="$(disco_dice "$f")"
+      echo "       301  $f  redirige a $dest, como declara deploy.conf · en el disco: $disco"
+      [ "$disco" = AUSENTE ] && continue
+      TAPADAS=$((TAPADAS+1)); mkdir -p "$REPO/_deploy" 2>/dev/null
+      grep -Fxq -- "$f" "$REPO/_deploy/.retirar.txt" 2>/dev/null || printf '%s\n' "$f" >> "$REPO/_deploy/.retirar.txt"
+      continue
+    fi
     cod="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITIO/$f" 2>/dev/null)"
     case "$cod" in
       2*|3*) VIVAS=$((VIVAS+1)); echo "    🔴 $cod  $SITIO/$f"
@@ -2704,7 +2806,10 @@ else
     esac
   done < "$RETIRADAS"
   echo
-  if [ "$VIVAS" = 0 ]; then
+  [ "$TAPADAS" = 0 ] || echo "  ⚠ $TAPADAS tapado(s) por su 301 pero no fuera del disco: apuntados en _deploy/.retirar.txt, se quitan con --retirar."
+  if [ "$VIVAS" = 0 ] && [ "$TAPADAS" != 0 ]; then
+    echo "  Ninguno de los $N_RET retirados se sirve; $TAPADAS solo porque una redireccion lo tapa."
+  elif [ "$VIVAS" = 0 ]; then
     echo "  Los $N_RET retirados ya no se sirven. El destino cuadra con el arbol."
   else
     echo "  🔴 $VIVAS de $N_RET SIGUEN SERVIDOS. El arbol y el destino NO cuadran."

@@ -65,6 +65,7 @@ linea(){ :; }
 SITIO="http://127.0.0.1:$P"
 REF="$(cd .. && pwd)"
 REPO="$DIR"
+export QA_RECIBOS_DIR="$DIR/.recibos"   # el 4-bis anota: que no sea en el historial de verdad de esta maquina
 
 TMP="$(mktemp -t salida-XXXXXXXX)"
 espera() { # nombre · lo que TIENE que salir · lo que NO puede salir
@@ -1277,6 +1278,100 @@ else
   tb_caso "2-ter: una pagina que no esta publicada sigue siendo NUEVA" nueva.html "/otra" "NUEVA"
 fi
 rm -rf "$TB_BLOQUE" "$TB_D"
+
+# =============================================================================
+#  --retirar, LA PUERTA ENTERA CONTRA UN DOCROOT DE VERDAD (29-dic-2026)
+#  Un fichero retirado que tiene una redireccion 301 encima. El servidor de prueba da los 301 de
+#  _redir.txt antes de mirar el disco, como Caddy o un .htaccess, y el subidor de prueba mueve
+#  ficheros y dice que hay en el disco. Cada caso mira el DISCO, no solo lo que dice la puerta.
+# =============================================================================
+RT_REPO="$(mktemp -d -t retrepo-XXXXXXXX)"; RT_COPIAS="$(mktemp -d -t retcopias-XXXXXXXX)"; RT_REC="$(mktemp -d -t retrec-XXXXXXXX)"
+mkdir -p "$RT_REPO/_deploy"; echo '<h1>hoy</h1>' > "$RT_REPO/index.html"
+cat > "$RT_REPO/_deploy/subidor.sh" <<'SUBIDOR'
+#!/usr/bin/env bash
+# de prueba: --retirar LISTA (con --ensayo delante, en seco) y --comprobar-retirado LISTA
+set -u; seco=0; [ "${1:-}" = --ensayo ] && { seco=1; shift; }
+case "${1:-}" in
+  --comprobar-retirado) [ "${RT_CIEGO:-0}" = 1 ] && exit 1
+    # RT_MIENTE: antes dice PRESENTE; tras --retirar, AUSENTE, sin haberlo movido
+    if [ "${RT_MIENTE:-0}" = 1 ]; then [ -e "$RT_COPIAS/hecho" ] && d=AUSENTE || d=PRESENTE; sed "s/^/$d /" "$2"; exit 0; fi
+    while IFS= read -r f; do if [ -e "$RT_DOC/$f" ] && [ "${RT_CALLA:-0}" != 1 ]; then echo "PRESENTE $f"; elif [ ! -e "$RT_DOC/$f" ]; then echo "AUSENTE $f"; fi; done < "$2" ;;
+  --retirar) [ "${RT_MIENTE:-0}" = 1 ] && { : > "$RT_COPIAS/hecho"; exit 0; }
+    while IFS= read -r f; do echo "mover $f"; [ "$seco" = 1 ] || [ "${RT_NO_MUEVE:-0}" = 1 ] || { mkdir -p "$RT_COPIAS/$(dirname "$f")"; mv "$RT_DOC/$f" "$RT_COPIAS/$f"; }; done < "$2" ;;
+  *) echo "SUBIRIA EL ARBOL"; : > "$RT_COPIAS/HA-SUBIDO" ;;
+esac
+SUBIDOR
+export RT_DOC="$DIR" RT_COPIAS
+rt_pon() { # <lineas extra de deploy.conf> · deja el docroot y la lista como al empezar
+  rm -rf "$DIR/vieja" "$DIR/suelta.html" "$DIR/nueva" "$RT_COPIAS"/*; mkdir -p "$DIR/vieja" "$DIR/nueva"
+  echo '<h1>vieja</h1>' > "$DIR/vieja/index.html"; echo '<h1>suelta</h1>' > "$DIR/suelta.html"; echo '<h1>nueva</h1>' > "$DIR/nueva/index.html"
+  printf 'vieja/ 301 /nueva/\nvieja/index.html 301 /nueva/\n' > "$DIR/_redir.txt"
+  echo 'vieja/index.html' > "$RT_REPO/_deploy/.retirar.txt"
+  printf 'SITIO=%s\nSUBIDA=_deploy/subidor.sh\nSUBIDA_ENSAYO=1\n%s\n' "$SITIO" "$1" > "$RT_REPO/_deploy/deploy.conf"
+}
+rt_caso() { # nombre · --subir o nada · rc · lo que TIENE que salir · lo que NO puede salir · 1 si el fichero sigue en el docroot
+  local rc bien=1 esta=0
+  # un padre vivo y recibos propios: la puerta no toca el historial de nadie
+  QA_RECIBOS_DIR="$RT_REC" bash "$PUERTA" "$RT_REPO" --retirar $2 > "$TMP" 2>&1; rc=$?
+  [ -e "$DIR/vieja/index.html" ] && esta=1
+  [ "$rc" = "$3" ] || bien=0
+  [ "$esta" = "$6" ] || bien=0
+  [ -e "$RT_COPIAS/HA-SUBIDO" ] && bien=0
+  [ -n "$4" ] && ! grep -qF -- "$4" "$TMP" && bien=0
+  [ -n "$5" ] &&   grep -qF -- "$5" "$TMP" && bien=0
+  if [ "$bien" = 1 ]; then ok=$((ok+1)); printf '  PASA  %s\n' "$1"
+  else ko=$((ko+1)); printf '  MAL   %s (rc %s, en el disco %s)\n' "$1" "$rc" "$esta"; tail -12 "$TMP" | sed 's/^/        /'; fi
+}
+RT_DEC='REDIRIGIDOS="vieja/index.html=/nueva/"'
+# 🔴 EL CASO: con el 301 declarado se quita, y se sabe que se ha quitado
+rt_pon "$RT_DEC"; rt_caso "301 declarado: en seco lo dice y no lo toca" "" 0 "se retira" "RECHAZADA" 1
+rt_pon "$RT_DEC"; rt_caso "301 declarado: se retira, y el disco lo confirma" --subir 0 "RESULTADO OK: 1 retirado" "SIGUE" 0
+rt_pon 'REDIRECTED="vieja/index.html=/nueva/"'; rt_caso "301 declarado con la clave en ingles" --subir 0 "RESULTADO OK: 1 retirado" "" 0
+rt_pon "$RT_DEC"; rm "$DIR/vieja/index.html"; rt_caso "301 declarado y ya fuera del disco: nada que hacer" --subir 0 "ya no esta en el disco" "RESULTADO" 0
+rt_pon "$RT_DEC"; echo 'vieja/ 301 /nueva/' > "$DIR/_redir.txt"; : > "$RT_COPIAS/hecho"; RT_MIENTE=1 rt_caso "dice AUSENTE desde el principio y se sigue sirviendo: no se da por hecho" --subir 1 "dice AUSENTE y el sitio contesta 200" "nada que hacer" 1
+# LOS ROJOS: nada de esto puede salir como retirado
+rt_pon ""; rt_caso "301 SIN declarar: sigue pidiendo un 4xx" --subir 1 "SIGUE en el origen" "RESULTADO OK" 0
+rt_pon 'REDIRIGIDOS="vieja/index.html=/otra/"'; rt_caso "declarado a otro destino que el que da el sitio: no se toca" --subir 1 "RECHAZADA (el 301 declarado" "RESULTADO OK" 1
+rt_pon "$RT_DEC"; printf 'vieja/ 302 /nueva/\nvieja/index.html 302 /nueva/\n' > "$DIR/_redir.txt"; rt_caso "un 302 no vale: no se toca" --subir 1 "302" "RESULTADO OK" 1
+rt_pon "$RT_DEC"; rm "$DIR/_redir.txt"; rt_caso "declarado, pero el sitio sirve el fichero (200): no se toca" --subir 1 "contesta 200" "RESULTADO OK" 1
+rt_pon "$RT_DEC"; echo 'vieja/ 301 /nueva/' > "$DIR/_redir.txt"; rt_caso "la carpeta redirige y /vieja/index.html se sirve a mano: se retira, y despues da 404" --subir 0 "RESULTADO OK: 1 retirado" "SIGUE" 0
+rt_pon "$RT_DEC"; echo 'vieja/ 301 /nueva/' > "$DIR/_redir.txt"; RT_MIENTE=1 rt_caso "🔴 el subidor dice AUSENTE y /vieja/index.html se sigue sirviendo" --subir 1 "contesta 200" "RESULTADO OK" 1
+rt_pon 'REDIRIGIDOS="vieja/index.html=/vieja/"'; rt_caso "un destino que es la misma direccion: no se toca" --subir 1 "la misma direccion" "RESULTADO OK" 1
+rt_pon "$RT_DEC"; RT_NO_MUEVE=1 rt_caso "🔴 el subidor dice que si y NO lo quita: el 301 no lo tapa" --subir 1 "en el disco: PRESENTE" "RESULTADO OK" 1
+rt_pon "$RT_DEC"; RT_CIEGO=1 rt_caso "el subidor no puede mirar el disco: NO MEDIDO y no se toca" --subir 1 "NO MEDIDO, no se toca" "RESULTADO OK" 1
+rt_pon "$RT_DEC"; RT_CALLA=1 rt_caso "el subidor no dice nada de esa ruta: NO MEDIDO y no se toca" --subir 1 "NO MEDIDO, no se toca" "RESULTADO OK" 1
+rt_pon "$RT_DEC"; sed -i 's/--comprobar-retirado/--otra-cosa/' "$RT_REPO/_deploy/subidor.sh"
+rt_caso "el subidor no sabe --comprobar-retirado: no se le llama y no se toca" --subir 1 "NO MEDIDO, no se toca" "RESULTADO OK" 1
+sed -i 's/--otra-cosa/--comprobar-retirado/' "$RT_REPO/_deploy/subidor.sh"
+# y lo que no lleva redireccion sigue igual, con la clave puesta o sin ella
+rt_pon "$RT_DEC"; echo 'suelta.html' > "$RT_REPO/_deploy/.retirar.txt"; rt_caso "sin redireccion: se retira y da 4xx, como siempre" --subir 0 "ya no se sirve" "SIGUE" 1
+# 4-bis: el mismo fichero, tras una subida que lo retira del arbol
+RT_FUN="$(mktemp -t redirdecl-XXXXXXXX)"
+A6=$(grep -n '^# >>> redireccion-declarada' "$PUERTA" | head -1 | cut -d: -f1)
+B6=$(grep -n '^# <<< redireccion-declarada' "$PUERTA" | head -1 | cut -d: -f1)
+if [ -z "${A6:-}" ] || [ -z "${B6:-}" ] || [ "$A6" -ge "$B6" ]; then
+  ko=$((ko+1)); echo "  MAL   no encuentro el bloque redireccion-declarada en $PUERTA (marcas movidas o borradas)"
+else
+  sed -n "${A6},${B6}p" "$PUERTA" > "$RT_FUN"
+  rt_4bis() { # nombre · REDIRIGIDOS · si · no · lo que queda en .retirar.txt
+    local bien=1 apunta
+    rm -f "$RT_REPO/_deploy/.retirar.txt"; echo "vieja/index.html" > "$RET"
+    ( REPO="$RT_REPO"; SUBIDA=_deploy/subidor.sh; SUBIDA_ENSAYO=1; REDIRIGIDOS="$2"; LISTA_ANT="$ANT"; RETIRADAS="$RET"; . "$RT_FUN"; . "$BLOQUE" ) > "$TMP" 2>&1
+    apunta="$(cat "$RT_REPO/_deploy/.retirar.txt" 2>/dev/null)"
+    grep -qF -- "$3" "$TMP" || bien=0
+    grep -qF -- "$4" "$TMP" && bien=0
+    [ "$apunta" = "$5" ] || bien=0
+    if [ "$bien" = 1 ]; then ok=$((ok+1)); printf '  PASA  %s\n' "$1"
+    else ko=$((ko+1)); printf '  MAL   %s (apuntado: «%s»)\n' "$1" "$apunta"; sed 's/^/        /' "$TMP"; fi
+  }
+  rt_pon ""; rt_4bis "4-bis: con su 301 declarado y en el disco, se apunta y no se dice que se sirve" "vieja/index.html=/nueva/" "1 tapado(s) por su 301" "SIGUEN SERVIDOS" "vieja/index.html"
+  rt_pon ""; echo 'vieja/ 301 /nueva/' > "$DIR/_redir.txt"; rt_4bis "4-bis: la carpeta redirige pero /vieja/index.html se sirve: en rojo" "vieja/index.html=/nueva/" "SIGUEN SERVIDOS" "tapado(s)" "vieja/index.html"
+  rt_pon ""; rt_4bis "4-bis: ni se dice que el destino cuadra" "vieja/index.html=/nueva/" "redirige a" "El destino cuadra" "vieja/index.html"
+  rt_pon ""; rm "$DIR/vieja/index.html"; rt_4bis "4-bis: declarado y fuera del disco, cuadra y no se apunta" "vieja/index.html=/nueva/" "El destino cuadra" "SIGUEN SERVIDOS" ""
+  rt_pon ""; rt_4bis "4-bis: sin declarar, en rojo como siempre" "" "SIGUEN SERVIDOS" "tapado(s)" "vieja/index.html"
+  rt_pon ""; rt_4bis "4-bis: declarado a otro destino, en rojo" "vieja/index.html=/otra/" "SIGUEN SERVIDOS" "tapado(s)" "vieja/index.html"
+fi
+rm -rf "$RT_REPO" "$RT_COPIAS" "$RT_REC" "$RT_FUN" "$DIR/_redir.txt" "$DIR/vieja" "$DIR/nueva" "$DIR/suelta.html"
 
 rm -f "$TMP" "$VACIO" "$ANT" "$RET"
 echo

@@ -66,6 +66,15 @@ while (my $c = $s->accept) {
     $ruta = '/' unless defined $ruta;
     $ruta =~ s/\?.*$//;
     $ruta =~ s{^/}{};
+    # <raiz>/_redir.txt -> lineas «ruta codigo destino» (la ruta sin la barra inicial): redirige ANTES
+    #    de mirar el disco, como Caddy o un .htaccess, aunque el fichero exista (29-dic-2026, --retirar).
+    if (my $red = marcador("$raiz/_redir.txt")) {
+        my ($r) = grep { defined $_->[2] && $_->[0] eq $ruta } map { [ split ' ', $_ ] } split /\r?\n/, $red;
+        if ($r) {
+            print $c "HTTP/1.0 $r->[1] Moved\r\nLocation: $r->[2]\r\nContent-Length: 0\r\n\r\n";
+            close $c; next;
+        }
+    }
     $ruta = 'index.html' if $ruta eq '';
 
     my $huella_curl = (@hdr >= 2

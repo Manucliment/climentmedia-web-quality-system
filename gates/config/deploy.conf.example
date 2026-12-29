@@ -159,6 +159,21 @@ FORM_URLS="/contact/"
 # The dry run ends with a summary; with any NOT MEASURED step, or cut short, it
 # says the list of what would stop is NOT closed.
 
+# A RETIRED file with a 301 on top. The uploader only adds and overwrites, so a page
+# taken out of the tree stays on the server; `deploy.sh REPO --retire` (then with
+# --upload) takes it away and asks for a 4xx. When the server redirects that address
+# the 4xx never comes, and a 301 does not say whether the file is still underneath.
+# Declare each such file with its destination (file=destination, space-separated):
+# REDIRECTED="old-page/index.html=/new-page/ other.html=/x/"
+# The door then accepts it only if the site answers 301 or 308 up to that exact
+# destination AND the uploader has looked at the disk. The upload script needs:
+#   --retirar LIST              moves each path of LIST out of the document root
+#   --comprobar-retirado LIST   touches nothing; prints «AUSENTE path» or
+#                               «PRESENTE path» for each one, and exits 0
+# No answer for a path is NOT MEASURED, and nothing is moved. A redirect that is not
+# declared here is treated as before: it has to give a 4xx.
+# The door reads REDIRECTED or REDIRIGIDOS.
+
 # Skip the browser step entirely, with a reason. It still gets recorded: a
 # declared hole is still a hole. Useful when the site is not reachable from the
 # measuring host.
