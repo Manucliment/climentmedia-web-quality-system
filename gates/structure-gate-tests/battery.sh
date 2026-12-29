@@ -307,7 +307,7 @@ regla(){
 
 echo
 echo "=========== LECTURA EN LINEAS, NO EN CARACTERES (19-dic-2026) ==="
-# oliverservices partio sus muros para la p7 de nota-diseno (nada de mas de 6 lineas a 390) y la pagina se quedo sin
+# site-p partio sus muros para la p7 de nota-diseno (nada de mas de 6 lineas a 390) y la pagina se quedo sin
 # 3 parrafos de 200 caracteres: aviso «NO calculada» y FALLA. Un parrafo de 3 lineas reales ya da muestra.
 # `regla390` es `regla` a 390 px reales (run-gate-390.sh).
 regla390(){
@@ -321,7 +321,7 @@ regla390(){
   if [ "$hay" = "$esp" ]; then OK=$((OK+1)); printf "  OK      %-16s «%s»=%s (esperado %s)\n" "$id" "$patron" "$hay" "$esp";
   else MAL=$((MAL+1)); printf "  REVISAR %-16s «%s»=%s y se esperaba %s\n" "$id" "$patron" "$hay" "$esp"; fi
 }
-# 19-dic, tarde: y en ordenador, un parrafo de 3 lineas a 390 tiene ~1,5 (AL-PARRAFOS de oliverservices). Cuenta todo
+# 19-dic, tarde: y en ordenador, un parrafo de 3 lineas a 390 tiene ~1,5 (AL-PARRAFOS de site-p). Cuenta todo
 # parrafo con una linea entera medida (cplReal); no cuenta lo que no llega a medirse (frases de menos de 90 caracteres).
 regla390 L1-4lin-390   "$D/lectura-movil-4-lineas.html" '{"tipo":"servicio","ruta":"/x/"}' 'mediana de cpl NO calculada' no
 regla390 L2-2lin-390   "$D/lectura-movil-2-lineas.html" '{"tipo":"servicio","ruta":"/x/"}' 'mediana de cpl NO calculada' no

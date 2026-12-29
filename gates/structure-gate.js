@@ -743,10 +743,10 @@ const mediana = a => { if (!a.length) return null; const s = [...a].sort((x, y) 
 // 🔴 19-dic-2026 · UN PARRAFO DE LECTURA SE CUENTA EN LINEAS, NO EN CARACTERES. Los 200 caracteres son un filtro de la
 //    MUESTRA (que la mediana salga de parrafos que de verdad llenan lineas), no una exigencia de contenido. A 1200 px, 200
 //    caracteres son ~3 lineas; a 390 son ~5, y la nota de diseno (p7, «se escanea») pide que ningun parrafo pase de 6
-//    lineas a 390. Entre las dos reglas quedaba un hueco de 200 a ~250 caracteres: oliverservices partio 13 muros por una
+//    lineas a 390. Entre las dos reglas quedaba un hueco de 200 a ~250 caracteres: site-p partio 13 muros por una
 //    frase y la pagina cayo a menos de 3 parrafos «de lectura» y dio 4 FALLA (aviso de cpl + otro aviso), 7-dic.
 //    Primera version (e15e5c2): contaba un parrafo con su linea real medida que llegaba a su tercera linea (len > 2 x cpl).
-//    19-dic, tarde (oliverservices, AL-PARRAFOS 41bfbc3): con la regla de 3 lineas, un parrafo de 3 lineas a 390 tiene ~1,5
+//    19-dic, tarde (site-p, AL-PARRAFOS 41bfbc3): con la regla de 3 lineas, un parrafo de 3 lineas a 390 tiene ~1,5
 //    a 1366 y la misma pagina volvia a dar «NO calculada» en ordenador (bureaux 1, fin de chantier 2, vitres 0) y FALLA con
 //    el aviso de imagenes. La muestra no necesita 3 lineas: cplReal da null si el parrafo cabe en una, y si da un numero es
 //    el de una linea ENTERA medida en pantalla. Cuenta, pues, todo parrafo con su linea real medida, en cualquier ancho.
