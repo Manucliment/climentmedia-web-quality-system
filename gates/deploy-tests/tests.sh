@@ -748,6 +748,19 @@ ANA2='"ANATOMIA · faltan roles obligatorios de «servicio»: cierre, prueba"'
 nav57 "ENLACES: 2 donde produccion tiene 1, con otro tipo: D-057" 0 "D057-NAV: 1 D-057" "$F_EN" $S1 /servicios/ "$(jc "$EN2T")" "$(jp "$EN1")"
 nav57 "ANCHO-MIN de otra clase que el de produccion: PARA"  1 "D057-NAV: 1 PARA"   "$F_OK" $S1 /servicios/ "$(jc "$AMC")" "$(jp "$AMS")"
 nav57 "ANATOMIA sin cuenta que falta en mas roles: PARA"    1 "D057-NAV: 1 PARA"   "$F_OK" $S1 /servicios/ "$(jc "$ANA2")" "$(jp "$ANA1")"
+# 🔴 29-dic-2026 · la lista de roles que faltan: menos que en produccion es mejor, otro distinto es NUEVO.
+#    El primero y el segundo, en MAL con la regla de antes.
+ANA3='"ANATOMIA · faltan roles obligatorios de «servicio»: prueba"'
+ANA4='"ANATOMIA · faltan roles obligatorios de «servicio»: cierre, faq"'
+ANA5='"ANATOMIA · faltan roles obligatorios de «plp»: cierre"'
+nav57 "ANATOMIA: falta cierre donde faltaban cierre y prueba: D-057" 0 "D057-NAV: 1 D-057" "$F_OK" $S1 /servicios/ "$(jc "$ANA1")" "$(jp "$ANA2")"
+nav57 "ANATOMIA: falta prueba (la segunda de la lista): D-057" 0 "D057-NAV: 1 D-057" "$F_OK" $S1 /servicios/ "$(jc "$ANA3")" "$(jp "$ANA2")"
+nav57 "ANATOMIA: lo mismo que en produccion: D-057"        0 "D057-NAV: 1 D-057"  "$F_OK" $S1 /servicios/ "$(jc "$ANA2")" "$(jp "$ANA2")"
+nav57 "ANATOMIA: falta un rol que produccion tiene: PARA"  1 "D057-NAV: 1 PARA"   "$F_OK" $S1 /servicios/ "$(jc "$ANA3")" "$(jp "$ANA1")"
+nav57 "ANATOMIA: quita uno y pierde otro: PARA"            1 "D057-NAV: 1 PARA"   "$F_OK" $S1 /servicios/ "$(jc "$ANA4")" "$(jp "$ANA2")"
+nav57 "ANATOMIA de otro tipo de pagina: PARA"              1 "D057-NAV: 1 PARA"   "$F_OK" $S1 /servicios/ "$(jc "$ANA5")" "$(jp "$ANA2")"
+nav57 "ANATOMIA: falta menos, pero sin fila: PARA"         1 "D057-NAV: 1 PARA"   '| 2 | `mobile-gate`, `/servicios/` | m | pendiente | 17-dic | x |\n' $S1 /servicios/ "$(jc "$ANA1")" "$(jp "$ANA2")"
+nav57 "ANATOMIA que produccion no tiene: PARA"             1 "D057-NAV: 1 PARA"   "$F_OK" $S1 /servicios/ "$(jc "$ANA1")" "$(jp "$AV3")"
 # NUEVO: nada nuevo pasa en rojo
 nav57 "produccion PASA: es NUEVO, PARA"                      1 "D057-NAV: 1 PARA"   "$F_OK" $S1 /servicios/ "$(jc "$AV3")" "$(jp "" PASA)"
 nav57 "un fallo que produccion no tiene: PARA"              1 "D057-NAV: 1 PARA"   "$F_OK" $S1 /servicios/ "$(jc "$AV3, $HERO")" "$(jp "$AV3")"

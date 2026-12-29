@@ -295,6 +295,29 @@ sub d57_huella {
     $h =~ s/\d+(?:[.,]\d+)?/#/g;
     return ($cuenta ? substr($cod . $h, 0, 60) : $cod . $h, $n);
 }
+# 29-dic-2026 · ANATOMIA nombra los roles que FALTAN y no lleva cuenta, asi que la huella es el
+# mensaje entero: una pagina a la que le faltaban «prueba, cierre» y a la que ya solo le falta
+# «cierre» salia NUEVA (la de precios de una web, 29-dic: ponia la prueba y la puerta la paro).
+# Aqui se compara la lista: es viejo si TODO lo que le falta al candidato le falta tambien a
+# produccion, con el mismo tipo de pagina. Un solo rol que produccion si tiene, y es NUEVO.
+sub d57_roles {
+    my ($m) = @_;
+    return () unless $m =~ /^\s*(ANATOMIA \xC2\xB7 faltan roles obligatorios de \xC2\xAB.*?\xC2\xBB):\s*(\S.*?)\s*$/s;
+    my ($cab, $lista) = ($1, $2);
+    return ($cab, grep { $_ ne '' } split /\s*,\s*/, $lista);
+}
+sub d57_roles_en_prod {
+    my ($m, $prod) = @_;
+    my ($cab, @faltan) = d57_roles($m);
+    return 0 unless defined $cab && @faltan;
+    for my $pm (@$prod) {
+        my ($pc, @pf) = d57_roles($pm);
+        next unless defined $pc && $pc eq $cab;
+        my %pf = map { $_ => 1 } @pf;
+        return 1 unless grep { !$pf{$_} } @faltan;
+    }
+    return 0;
+}
 sub d57_nombra_pagina {
     my ($s, $gate, $ruta) = @_;
     (my $g = $gate) =~ s/\.js$//;
@@ -337,7 +360,7 @@ if ($o{nav} ne '') {
                 my ($hh, $n) = d57_huella($m);
                 my $falta = d57_falta($hh);   # mas es mejor: el candidato no puede tener MENOS
                 my $esta = grep { !defined $n || (defined $_ && ($falta ? $n >= $_ : $n <= $_)) } @{ $prod{$hh} || [] };
-                push @nuevos, $m unless $esta;
+                push @nuevos, $m unless $esta || d57_roles_en_prod($m, $p->{fallos});
             }
             if (@nuevos) {
                 ($r, $por) = ('PARA', sprintf('%d de %d NUEVO en el candidato (o peor que en produccion): %s', scalar(@nuevos),
