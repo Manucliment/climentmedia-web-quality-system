@@ -4,3 +4,4 @@
 # de hoy; quien la pida sin ?v= recibe la de hace una semana. EST-09 tiene que
 # pedir la sellada, como el navegador.
 sinsello /css/styles.css _viejo-styles.css
+status /caida/ 503

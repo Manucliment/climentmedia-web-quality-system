@@ -6951,7 +6951,7 @@ sub lente_estructura {
                 motivo=>'lo servido y el repo son el mismo arbol: la comparacion seria tautologica',
                 hacer=>'DESPUES de subir: bash deploy.sh '.($opt{repo} ne '' ? $opt{repo} : 'REPO').' --servido');
     } elsif ($opt{repo} ne '' && -d $opt{repo}) {
-        my @dist; my $n = 0;
+        my @dist; my $n = 0; my @sin_leer;
         # 30-dic-2026 · CONTRA LA ULTIMA SUBIDA, NO CONTRA LA RAMA SACADA. Una web se sube desde el checkout o desde
         #    cualquiera de sus worktrees, y lo que esta en el arbol puede llevar piezas que aun no han subido: el check
         #    salia en FALLO en casi todas y acabo en la lista de «no cuentan», o sea, sin mirar. La puerta deja en cada
@@ -6990,9 +6990,12 @@ sub lente_estructura {
                      : ("$opt{repo}$path/index.html", "$opt{repo}$path.html", "$opt{repo}$path");
             my ($f) = grep { -f $_ } @cand;
             next unless $f;
-            $n++;
+            # 30-dic-2026 · no contestar no es ser distinto: un corte, un 429 o un 5xx es una pagina SIN LEER. Un 404 si cuenta.
+            my $resp = fetch($pedir{$u2} // $u2);
+            if (!$resp->{code} || $resp->{code} == 429 || $resp->{code} >= 500) { push @sin_leer, $path; next }
             open my $fh, '<:raw', $f or next; local $/; my $local = <$fh>; close $fh;
-            my $serv = fetch($pedir{$u2} // $u2)->{body} // '';
+            $n++;
+            my $serv = $resp->{body} // '';
             # se comparan bytes: es barato y binario
             my $m_local = md5_hex($local);
             my $m_serv  = md5_hex($serv);
@@ -7033,6 +7036,7 @@ sub lente_estructura {
                 if (!@d) { $igual = $s; last }
             }
             my $pend = @dist ? ' · '.scalar(@dist).' de ellos son distintos en este arbol (piezas sin subir, o un arbol atrasado)' : '';
+            $pend .= ' · '.scalar(@sin_leer).' sin leer ('.join(' ', @sin_leer).')' if @sin_leer;
             my $atras = $igual && $igual != $subidas[0] && $subidas[0]{sello} && $igual->{fecha} lt $subidas[0]{fecha};
             if ($igual && !$atras) {
                 pasa(lente=>'ESTRUCTURA', id=>'EST-09', titulo=>'se sirve lo ultimo que se subio',
@@ -7041,7 +7045,7 @@ sub lente_estructura {
                 fallo(lente=>'ESTRUCTURA', id=>'EST-09', titulo=>$atras ? 'se sirve una subida ANTERIOR a la ultima' : 'lo servido NO es lo que se subio',
                       donde=>join("\n                 ", @prim[0..($#prim>3?3:$#prim)]), ev=>[@prim],
                       dato=>scalar(@prim)." de $n ficheros distintos de la ultima subida ($subidas[0]{fecha}, $subidas[0]{de})"
-                            .($atras ? " · coincide con la del $igual->{fecha} ($igual->{de})" : ' · ninguna de las '.scalar(@subidas).' subidas registradas coincide'),
+                            .($atras ? " · coincide con la del $igual->{fecha} ($igual->{de})" : ' · ninguna de las '.scalar(@subidas).' subidas registradas coincide').(@sin_leer ? ' · '.scalar(@sin_leer).' sin leer ('.join(' ', @sin_leer).')' : ''),
                       umbral=>'la huella de cada fichero servido == la de la ultima subida',
                       proc=>'G11 · 30-dic-2026: comparaba con la rama sacada y daba FALLO por piezas sin subir',
                       hacer=>'mirar quien ha cambiado produccion fuera de la puerta (o que copia guarda el CDN) y volver a subir');
