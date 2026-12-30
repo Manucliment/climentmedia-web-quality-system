@@ -30,19 +30,19 @@ bash gates/run-all.sh
 bash gates/run-all.sh --fast
 ```
 
-`--fast` skips the eighteen slow batteries: the ones that need a browser, a host, or the network, plus the WordPress write door's, which drives a fake host through every case. On a clean
+`--fast` skips the nineteen slow batteries: the ones that need a browser, a host, or the network, plus the WordPress write door's, which drives a fake host through every case. On a clean
 install the fast run is **1333 cases green, 0 red**, with the deploy-history bank reporting
 `NOT MEASURED` because a fresh install has never deployed anything.
 
 **The full run is a different number, and the file now says which run it came from.** On
-a clean install it reads **2435 cases green, 0 red**, with **twelve** banks reported as
-`NOT MEASURED`: the ten that measure on a Linux host (`measure-screens`, `mobile-gate`,
-`mobile-menu-gate`, `marca-gate`, `botones-gate`, `visible-gate`, `huellas-gate`, `form-handler`, `banner-probe`, `consent-count`), the one that needs a client repository this public repository does not
+a clean install it reads **2435 cases green, 0 red**, with **thirteen** banks reported as
+`NOT MEASURED`: the eleven that measure on a Linux host (`measure-screens`, `mobile-gate`,
+`mobile-menu-gate`, `marca-gate`, `botones-gate`, `visible-gate`, `huellas-gate`, `tapado-gate`, `form-handler`, `banner-probe`, `consent-count`), the one that needs a client repository this public repository does not
 ship (`compliance`), plus `extract-wordpress`, which needs a real `python3` (the Microsoft
 Store shortcut on Windows does not count). (`qa-master` left that list on 2026-09-22 and
 `structure-gate` later: see below.)
 
-> **A machine with a measurement host reads more, and that is expected.** The ten host
+> **A machine with a measurement host reads more, and that is expected.** The eleven host
 > banks read the host from `gates/config/nav-host.local.conf` (copy the `.example`; it is
 > gitignored, because a machine name has no place in a public repository). Where it
 > exists they run, so on the machine these figures were taken from the full total is
@@ -486,6 +486,13 @@ The census on the nine sites that upload this way: 0 extra files, so it stops fr
   of a rounded box, a coloured glow, `transition: all`), the reading (body text set below 1.3, a
   heading that ends on a single word) and the phone field that will not take a number typed the
   visitor's way. It **only warns** until `deploy.conf` says `HUELLAS_GATE=para`.
+- `tapado-gate.js` at 390, 1024 and 1280 (since 2026-12-30), just loaded and with the cookie
+  notice up, the way a first visitor arrives: a lead path (a link, a submit button, the phone) with
+  something on top of it in the first screen; what does not fit (the page wider than the screen,
+  the header menu broken into two rows, two cards on top of each other, text outside its button);
+  and button text below 4.5:1, on a flat colour or on a gradient. It **stops the upload** and has
+  no key to turn it off: that day four of nine published sites had one of these with the door at
+  zero failures. What is already the same in production goes through D-057 with its dated row.
 
 They run on every page in `URLS_NAVEGADOR` (`/` if none) and on the pages this upload adds or
 changes, new ones first, up to `CHANGED_URLS_MAX` (8). Past that cap a changed page gets the

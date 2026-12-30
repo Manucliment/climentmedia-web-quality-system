@@ -1015,6 +1015,11 @@ VISIBLE_GATE="${VISIBLE_GATE:-avisa}"
 #    telefono cuyo pattern rechaza un numero internacional valido); 4 webs, limpias. Para la
 #    subida cuando la web pone HUELLAS_GATE=para.
 HUELLAS_GATE="${HUELLAS_GATE:-avisa}"
+# 30-dic-2026 · LO TAPADO Y LO ENCIMADO. tapado-gate.js a 390, 1024 y 1280, recien cargada y con el
+#    aviso de cookies puesto: TA1, un camino de lead debajo de algo; TA2, lo que no cabe (la pagina,
+#    el menu, dos tarjetas); TA3, el texto del boton que no se lee. Este PARA desde el primer dia y no
+#    tiene llave para quitarlo: medido ese dia en nueve webs, cuatro lo tenian mal con la puerta en
+#    0 fallos. Lo que ya esta igual en produccion pasa por D-057, con su fila (gate, pagina, fecha).
 # 6-nov-2026 · EL CONTRASTE DEL CROMO. structure-gate.js media el contraste de <main> y nada
 #    mas: una miga fuera de <main> estaba a 3,6:1 en cuatro paginas de una tienda y ningun
 #    gate lo veia. Ahora mide tambien la cabecera, la miga y el pie, y lo deja aparte, en
@@ -1151,7 +1156,7 @@ nav_empuja() {   # los gates y el corredor, canonicos, al servidor (dos copias d
   ssh -n -o BatchMode=yes "$NAV_HOST" 'mkdir -p ~/webtools/gates' >/dev/null 2>&1 || return 1
   scp -q "$REF/run-gate.js" "$NAV_HOST:webtools/run-gate.js" </dev/null 2>/dev/null || return 1
   local g
-  for g in structure-gate.js measure-screens.js forms-gate.js mobile-gate.js mobile-menu-gate.js marca-gate.js botones-gate.js visible-gate.js huellas-gate.js; do
+  for g in structure-gate.js measure-screens.js forms-gate.js mobile-gate.js mobile-menu-gate.js marca-gate.js botones-gate.js visible-gate.js huellas-gate.js tapado-gate.js; do
     [ -f "$REF/$g" ] && { scp -q "$REF/$g" "$NAV_HOST:webtools/gates/$g" </dev/null 2>/dev/null || return 1; }
   done
   # banner-probe.js va al lado de run-gate.js, no en gates/: de el saca como servir el arbol.
@@ -1533,6 +1538,7 @@ else
       echo "  botones-gate: $( [ "$BOTONES_GATE" = para ] && echo 'PARA la subida (BOTONES_GATE=para)' || echo 'solo avisa (BOTONES_GATE=para cuando sus botones esten unificados)' )$( [ -n "${BOTONES_FAMILIAS:-}" ] || echo '; sin BOTONES_FAMILIAS: el grupo de un boton son sus clases' )"
       echo "  visible-gate: $( [ "$VISIBLE_GATE" = para ] && echo 'PARA la subida (VISIBLE_GATE=para)' || echo 'solo avisa (VISIBLE_GATE=para cuando nada quede invisible ni tapado)' )"
       echo "  huellas-gate: $( [ "$HUELLAS_GATE" = para ] && echo 'PARA la subida (HUELLAS_GATE=para)' || echo 'solo avisa (HUELLAS_GATE=para cuando la web no lleve huellas de plantilla)' )"
+      echo "  tapado-gate: PARA la subida; lo que ya esta igual en produccion pasa con su fila (D-057)"
       : > "$NAVC_DIR/lista"; n=0
       for r in $(urls_navegador); do
         for m in "structure-gate.js 1298 720 c" "measure-screens.js 1298 720 -" "measure-screens.js 390 844 -" \
@@ -1541,7 +1547,8 @@ else
                  "marca-gate.js 1366 768 m" "marca-gate.js 390 844 m" \
                  "botones-gate.js 1366 768 b" "botones-gate.js 390 844 b" \
                  "visible-gate.js 1366 768 -" "visible-gate.js 390 844 -" \
-                 "huellas-gate.js 1366 768 -" "huellas-gate.js 390 844 -"; do
+                 "huellas-gate.js 1366 768 -" "huellas-gate.js 390 844 -" \
+                 "tapado-gate.js 390 844 -" "tapado-gate.js 1024 768 -" "tapado-gate.js 1280 800 -"; do
           n=$((n+1)); printf '%s %s %s\n' "$n" "$r" "$m" >> "$NAVC_DIR/lista"
         done
       done
@@ -2832,7 +2839,8 @@ if [ -s "$LISTA_HOY" ]; then
   cp "$LISTA_HOY" "$LISTA_ANT" 2>/dev/null \
     && echo "  (lista de $(grep -c . "$LISTA_HOY") ficheros guardada para el proximo despliegue)"
   # Y sus huellas: con ellas, la proxima subida sabe que paginas cambia (1-nov-2026).
-  { echo "$HUELLAS_VERSION"; arbol_huellas; receptores_huellas; } > "$HUELLAS_ANT.tmp" 2>/dev/null && [ "$(grep -c . "$HUELLAS_ANT.tmp")" -gt 1 ] \
+  #   La fecha va DENTRO (30-dic-2026): un worktree nuevo se lleva una copia de este fichero, y la del fichero mentiria. La lee EST-09.
+  { echo "$HUELLAS_VERSION"; echo "# subida $(date +%Y-%m-%dT%H:%M:%S)"; arbol_huellas; receptores_huellas; } > "$HUELLAS_ANT.tmp" 2>/dev/null && [ "$(grep -vc '^#' "$HUELLAS_ANT.tmp")" -gt 0 ] \
     && mv -f "$HUELLAS_ANT.tmp" "$HUELLAS_ANT" || rm -f "$HUELLAS_ANT.tmp"
 fi
 

@@ -1040,7 +1040,7 @@ POD MANAGER: NO MEDIDO (no hay sites/x.test/inbox)" REVISION_CMD="bash $RV_DOBLE
   printf '%s\n' "$RV_IGUAL" > "$RV_DIR/ant-rec"
   RV_ANT="$RV_DIR/ant-rec" REVISION_CMD="bash $RV_DOBLE" rv_corre
   rv_espera "2-octies: huellas de antes sin receptores: no se cuentan como nuevos, y se dice" "se miden desde la proxima" "[1-9] fichero(s) cambian"
-  if grep -q '{ echo "$HUELLAS_VERSION"; arbol_huellas; receptores_huellas; }' "$PUERTA"; then ok=$((ok+1)); printf '  PASA  %s\n' "2-octies: las huellas que guarda la subida llevan los receptores"
+  if grep -q '{ echo "$HUELLAS_VERSION"; echo "# subida $(date +%Y-%m-%dT%H:%M:%S)"; arbol_huellas; receptores_huellas; }' "$PUERTA"; then ok=$((ok+1)); printf '  PASA  %s\n' "2-octies: las huellas que guarda la subida llevan los receptores"
   else ko=$((ko+1)); printf '  MAL   %s\n' "2-octies: las huellas que guarda la subida llevan los receptores"; fi
   RV_EXITS="$(grep -vE '^[[:space:]]*#' "$RV_BLOQUE" | grep -cE '(^|[^_a-z])exit([^_a-z]|$)')"
   if [ "$RV_EXITS" = 1 ]; then ok=$((ok+1)); printf '  PASA  %s\n' "2-octies: el bloque lleva un solo exit (el del FALTA con --subir)"

@@ -771,6 +771,19 @@ sub fetch {
         clen=>$clen, time=>($time//0), err=>'',
     };
 }
+# opciones_de(url): (codigo, metodos que dice admitir) de un OPTIONS. No envia nada. Sin cache: solo se pide tras un 404.
+sub opciones_de {
+    my ($url) = @_;
+    return (0, '') if $opt{'sin-red'};
+    my $out = '';
+    if (open my $ph, '-|', 'curl', '-sS', '--max-time', '20', '-A', $UA, '-X', 'OPTIONS', '-H', "Origin: $ROOT",
+                           '-H', 'Access-Control-Request-Method: POST', '-D', '-', '-o', '/dev/null', url_a_local($url)) {
+        local $/; $out = <$ph> // ''; close $ph;
+    }
+    my ($c) = $out =~ m{^HTTP/\S+\s+(\d{3})}m;
+    my %m; $m{uc $_}++ for map { split /[\s,]+/ } $out =~ /^(?:allow|access-control-allow-methods):\s*([^\r\n]+)/gmi;
+    return ($c // 0, join(' ', sort grep { /^[A-Z]+$/ } keys %m));
+}
 sub head_only {
     my ($url) = @_;
     my $r = fetch($url);
@@ -3946,6 +3959,34 @@ sub js_de_la_pagina {
     return @r;
 }
 
+# registros_de_subida(repo): las huellas que la puerta guardo al subir, en este checkout y en sus worktrees, de la mas nueva
+#   a la mas vieja: { fecha, sello (la escribio la puerta dentro), de (carpeta), h => { ruta => md5_8 } }. Sin fecha dentro
+#   (subidas anteriores al 30-dic-2026) vale la del fichero. Solo si repo es la raiz de su git: un fixture que vive dentro
+#   de otro repo leeria los worktrees de ese otro.
+sub registros_de_subida {
+    my ($repo) = @_;
+    my @arb = ($repo);
+    if (-e "$repo/.git" && open my $ph, '-|', 'git', '-C', $repo, 'worktree', 'list', '--porcelain') {
+        while (my $l = <$ph>) { $l =~ s/[\r\n]+\z//; push @arb, $1 if $l =~ /^worktree (.+)/ }
+        close $ph;
+    }
+    my (@r, %visto);
+    for my $d (@arb) {
+        my $f = "$d/_deploy/.desplegado-huellas.txt";
+        open my $fh, '<:raw', $f or next;
+        my $t = do { local $/; <$fh> // '' }; close $fh;
+        next unless $t =~ /^# huellas-v2 / && !$visto{ md5_hex($t) }++;
+        my %h; $h{$2} = $1 while $t =~ /^([0-9a-f]{8}) \d+ (.+?)\r?$/mg;
+        next unless %h;
+        my ($sello) = $t =~ /^# subida (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)/m;
+        my @m = localtime((stat $f)[9]);
+        (my $de = $d) =~ s{.*[/\\]}{};
+        push @r, { sello => $sello ? 1 : 0, de => $de, h => \%h,
+                   fecha => $sello // sprintf('%04d-%02d-%02dT%02d:%02d:%02d', $m[5]+1900, $m[4]+1, @m[3,2,1,0]) };
+    }
+    return sort { $b->{fecha} cmp $a->{fecha} } @r;
+}
+
 # receptor_de_plataforma(cuerpo, <form ...>, action absoluto): el nombre de la
 #   plataforma si el formulario va al receptor que ella atiende, o ''.
 #   5-nov-2026 · Una tienda Shopify daba FALLO de MED-10: su formulario de
@@ -5858,9 +5899,18 @@ sub lente_medicion {
                         hacer=>'se contesta DESPUES de subir: perl qa-master.pl <URL real> --repo DIR (sin --candidato)');
             } else {
                 my $x = fetch($a);
-                $x->{code} == 404
+                # 30-dic-2026 · UN RECEPTOR DE SOLO POST PUEDE CONTESTAR 404 AL GET, y no estar roto: el de una web
+                #    nuestra daba 404 al GET y recogia leads. Antes de acusar se le pregunta por OPTIONS, que no
+                #    envia nada: si contesta 2xx y dice que admite POST, la ruta existe. Una ruta inventada del mismo
+                #    servidor contesta 404 tambien a OPTIONS (medido), asi que el FALLO de verdad sigue saliendo.
+                my ($oc, $om) = $x->{code} == 404 ? opciones_de($a) : (0, '');
+                $x->{code} == 404 && $oc >= 200 && $oc < 300 && $om =~ /\bPOST\b/i
+                  ? pasa(lente=>'MEDICION', id=>'MED-10', titulo=>'receptor del formulario: solo admite POST', donde=>$cu,
+                         dato=>"$via$a (GET 404, OPTIONS $oc, admite $om) · la ruta existe; no se ha enviado nada: que el lead llegue lo mide MED-13")
+                  : $x->{code} == 404
                   ? fallo(lente=>'MEDICION', id=>'MED-10', titulo=>'el receptor del formulario devuelve 404',
-                          donde=>$a, dato=>$via, umbral=>'no 404', proc=>'qa-final.sh §4', hacer=>'desplegar el receptor, o corregir el action')
+                          donde=>$a, dato=>$via.($oc ? "GET 404 y OPTIONS $oc".($om ne '' ? " (admite $om)" : ', sin decir que admita POST') : 'GET 404 y OPTIONS sin respuesta'),
+                          umbral=>'no 404 al GET, o un OPTIONS 2xx que admita POST', proc=>'qa-final.sh §4', hacer=>'desplegar el receptor, o corregir el action')
                   : pasa(lente=>'MEDICION', id=>'MED-10', titulo=>'receptor del formulario', donde=>$cu, dato=>"$via$a (HTTP $x->{code})");
             }
         }
@@ -6902,6 +6952,13 @@ sub lente_estructura {
                 hacer=>'DESPUES de subir: bash deploy.sh '.($opt{repo} ne '' ? $opt{repo} : 'REPO').' --servido');
     } elsif ($opt{repo} ne '' && -d $opt{repo}) {
         my @dist; my $n = 0;
+        # 30-dic-2026 · CONTRA LA ULTIMA SUBIDA, NO CONTRA LA RAMA SACADA. Una web se sube desde el checkout o desde
+        #    cualquiera de sus worktrees, y lo que esta en el arbol puede llevar piezas que aun no han subido: el check
+        #    salia en FALLO en casi todas y acabo en la lista de «no cuentan», o sea, sin mirar. La puerta deja en cada
+        #    arbol la huella de lo que subio (_deploy/.desplegado-huellas.txt); se compara con esas. Sin ninguna,
+        #    se compara con el arbol, como siempre.
+        my @subidas = registros_de_subida($opt{repo});
+        my %serv_h;
         # 🔴 NO solo las paginas: tambien el CSS y el JS. El caso real que este
         #    gate existe para cazar es de site-d, y esta en styles.css (el
         #    arreglo de contraste de las 11:18 del 10-ago, sin desplegar). Un
@@ -6939,6 +6996,11 @@ sub lente_estructura {
             # se comparan bytes: es barato y binario
             my $m_local = md5_hex($local);
             my $m_serv  = md5_hex($serv);
+            if (@subidas) {
+                (my $rel = substr($f, length $opt{repo})) =~ s{^/+}{};
+                my $sin = $serv; $sin =~ s/\?v=[A-Za-z0-9._-]+//g if $rel =~ /\.html$/;   # como la puerta: el sello no es un cambio
+                $serv_h{$rel} = [ $path, substr(md5_hex($sin), 0, 8), length $serv ];
+            }
             # ── 🔴 EL MD5 EN LA EVIDENCIA, NO LA LONGITUD (11-ago-2026) ──────
             #  Este check DECIDE por md5 y luego apuntaba BYTES. La huella se
             #  calcula sobre la evidencia, asi que un cambio que no mueve la
@@ -6958,7 +7020,33 @@ sub lente_estructura {
                                        substr($m_serv,  0, 8), length($serv))
                 if $m_local ne $m_serv;
         }
-        if (!$n) {
+        if ($n && @subidas) {
+            # La mas reciente que coincida entera. Si coincide una ANTERIOR y la mas nueva lleva fecha de la puerta,
+            # produccion ha vuelto atras: es FALLO. Un registro sin fecha dentro puede ser una copia (un worktree
+            # nuevo se lleva el de antes), asi que ese no acusa a nadie.
+            my ($igual, @prim);
+            for my $s (@subidas) {
+                my @d = map { my ($p, $h, $b) = @{ $serv_h{$_} };
+                              ($s->{h}{$_} // '') eq $h ? () : sprintf('%s (subida %s / servido %s %d B)', $p, $s->{h}{$_} // 'no iba', $h, $b) }
+                        sort keys %serv_h;
+                @prim = @d if $s == $subidas[0];
+                if (!@d) { $igual = $s; last }
+            }
+            my $pend = @dist ? ' · '.scalar(@dist).' de ellos son distintos en este arbol (piezas sin subir, o un arbol atrasado)' : '';
+            my $atras = $igual && $igual != $subidas[0] && $subidas[0]{sello} && $igual->{fecha} lt $subidas[0]{fecha};
+            if ($igual && !$atras) {
+                pasa(lente=>'ESTRUCTURA', id=>'EST-09', titulo=>'se sirve lo ultimo que se subio',
+                     dato=>"$n ficheros identicos a la subida del $igual->{fecha} ($igual->{de})$pend");
+            } else {
+                fallo(lente=>'ESTRUCTURA', id=>'EST-09', titulo=>$atras ? 'se sirve una subida ANTERIOR a la ultima' : 'lo servido NO es lo que se subio',
+                      donde=>join("\n                 ", @prim[0..($#prim>3?3:$#prim)]), ev=>[@prim],
+                      dato=>scalar(@prim)." de $n ficheros distintos de la ultima subida ($subidas[0]{fecha}, $subidas[0]{de})"
+                            .($atras ? " · coincide con la del $igual->{fecha} ($igual->{de})" : ' · ninguna de las '.scalar(@subidas).' subidas registradas coincide'),
+                      umbral=>'la huella de cada fichero servido == la de la ultima subida',
+                      proc=>'G11 · 30-dic-2026: comparaba con la rama sacada y daba FALLO por piezas sin subir',
+                      hacer=>'mirar quien ha cambiado produccion fuera de la puerta (o que copia guarda el CDN) y volver a subir');
+            }
+        } elsif (!$n) {
             nv(lente=>'ESTRUCTURA', id=>'EST-09', titulo=>'repo frente a produccion',
                dato=>'no he sabido mapear ninguna URL a un fichero del repo',
                umbral=>'md5 identico', proc=>'G11 · G5 (el mapeo URL->fichero tiene tres modos: dir, flat, extensionless)',

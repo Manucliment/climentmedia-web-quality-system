@@ -841,6 +841,34 @@ espera "sello · sellada = repo, desnuda vieja (CDN): PASA"  PASA  EST-09  perl 
 espera "sello · la hoja del repo sin subir: FALLO"         FALLO EST-09  perl $QA http://sello.example/ --repo fixtures-repos/sello-web-sin-subir --solo estructura --una-sola --sin-recibo --cache "$CACHE"
 texto  "sello · y nombra la hoja"                           SI "/css/styles.css" \
        perl $QA http://sello.example/ --repo fixtures-repos/sello-web-sin-subir --solo estructura --una-sola --sin-recibo --cache "$CACHE"
+# 30-dic-2026 · EST-09 CONTRA LA ULTIMA SUBIDA. Compara lo servido con la huella que dejo la puerta, no con la rama
+#    sacada: el mismo arbol con piezas sin subir (sello-web-sin-subir) es FALLO sin registro (arriba) y PASA con el.
+#    Los rojos: servido algo que no subio nadie, y servida la subida anterior a la ultima.
+SUB="$(mktemp -d)"; cp -r fixtures-repos/sello-web-sin-subir "$SUB/web"; mkdir -p "$SUB/web/_deploy"
+reg() { # <fecha o -> <sufijo que ensucia la huella de la hoja, o vacio>
+  echo "# huellas-v2 (html sin sellos ?v=)"; [ "$1" = - ] || echo "# subida $1"
+  perl -MDigest::MD5=md5_hex -e 'my ($d, $x) = @ARGV; for my $r ("css/styles.css", "index.html") { open my $f, "<:raw", "$d/$r" or die; local $/; my $t = <$f>;
+    $t =~ s/\?v=[A-Za-z0-9._-]+//g if $r =~ /html$/; $t .= $x if $r =~ /css$/; printf "%s %d %s\n", substr(md5_hex($t), 0, 8), length $t, $r }' fixtures-sites/sello.example "$2"
+}
+SUBQ="perl $QA http://sello.example/ --repo $SUB/web --solo estructura --una-sola --sin-recibo --cache $CACHE"
+reg 2026-12-30T10:00:00 "" > "$SUB/web/_deploy/.desplegado-huellas.txt"
+espera "subida · servida la ultima, arbol con piezas sin subir" PASA EST-09 $SUBQ
+texto  "subida · y dice cuantos no han subido"              SI "1 de ellos son distintos en este arbol" $SUBQ
+reg - "" > "$SUB/web/_deploy/.desplegado-huellas.txt"
+espera "subida · un registro de antes, sin fecha dentro"    PASA  EST-09 $SUBQ
+reg 2026-12-30T10:00:00 "x" > "$SUB/web/_deploy/.desplegado-huellas.txt"
+espera "subida · servido algo que no subio nadie: FALLO"    FALLO EST-09 $SUBQ
+texto  "subida · y nombra la hoja"                          SI "/css/styles.css" $SUBQ
+# Dos arboles: la ultima subida es de este y se sirve la anterior, que esta en un worktree suyo.
+if git -C "$SUB/web" init -q 2>/dev/null && git -C "$SUB/web" -c user.name=banco -c user.email=banco@example.com commit -q --allow-empty -m banco \
+   && git -C "$SUB/web" worktree add -q "$SUB/otro" >/dev/null 2>&1; then
+  mkdir -p "$SUB/otro/_deploy"; reg 2026-12-29T10:00:00 "" > "$SUB/otro/_deploy/.desplegado-huellas.txt"
+  espera "subida · servida la ANTERIOR a la ultima: FALLO"  FALLO EST-09 $SUBQ
+  texto  "subida · y lo dice"                               SI "se sirve una subida ANTERIOR a la ultima" $SUBQ
+  reg 2026-12-31T10:00:00 "" > "$SUB/otro/_deploy/.desplegado-huellas.txt"
+  espera "subida · la ultima subio desde otro worktree"     PASA  EST-09 $SUBQ
+else printf '  MAL   %s\n' "subida · no he podido montar el worktree del banco"; ko=$((ko+1)); fi
+rm -rf "${SUB:?}"
 # 🔴 5-nov-2026 · UNA MEDIDA DE PRODUCCION NO PISA UN RECIBO DE CANDIDATO. Una web
 #    midio su produccion con --repo y su recibo de CANDIDATO quedo sustituido por
 #    uno de PRODUCCION, que la puerta acepta en verde. Copia en la cache de la
@@ -873,6 +901,14 @@ texto  "shopify · y dice que no ha enviado nada"          SI "no se ha enviado 
        perl $QA http://tienda.example/ --solo medicion --una-sola --sin-recibo --cache "$CACHE"
 espera "shopify · el tema manda a /contacto: FALLO"       FALLO MED-10 perl $QA http://tienda-mal.example/ --solo medicion --una-sola --sin-recibo --cache "$CACHE"
 espera "shopify · /contact sin ser Shopify: FALLO"        FALLO MED-10 perl $QA http://imita.example/ --solo medicion --una-sola --sin-recibo --cache "$CACHE"
+# 30-dic-2026 · EL RECEPTOR DE SOLO POST. El de una web nuestra da 404 al GET y recoge leads: MED-10 daba FALLO y la web
+#    acabo en la lista de «no cuenta». Ahora pregunta por OPTIONS. Los dos rojos: el que contesta a OPTIONS pero no
+#    admite POST, y el que da 404 tambien ahi (la ruta no existe).
+espera "solo POST · 404 al GET y OPTIONS con POST: PASA"   PASA  MED-10 perl $QA http://solopost.example/ --solo medicion --una-sola --sin-recibo --cache "$CACHE"
+texto  "solo POST · y dice que no ha enviado nada"         SI "GET 404, OPTIONS 204, admite OPTIONS POST" \
+       perl $QA http://solopost.example/ --solo medicion --una-sola --sin-recibo --cache "$CACHE"
+espera "solo POST · OPTIONS sin POST: FALLO"               FALLO MED-10 perl $QA http://solopost-get.example/ --solo medicion --una-sola --sin-recibo --cache "$CACHE"
+espera "solo POST · 404 tambien a OPTIONS: FALLO"          FALLO MED-10 perl $QA http://solopost-roto.example/ --solo medicion --una-sola --sin-recibo --cache "$CACHE"
 espera "shopify · el tercero vacio no es FALLO"           PASA  REN-13 perl $QA http://tienda.example/ --solo rendimiento --una-sola --sin-recibo --cache "$CACHE"
 espera "shopify · y sale como aviso aparte"               AVISO REN-13c perl $QA http://tienda.example/ --solo rendimiento --una-sola --sin-recibo --cache "$CACHE"
 espera "shopify · uno PROPIO a 0 bytes sigue FALLO"       FALLO REN-13 perl $QA http://tienda-mal.example/ --solo rendimiento --una-sola --sin-recibo --cache "$CACHE"

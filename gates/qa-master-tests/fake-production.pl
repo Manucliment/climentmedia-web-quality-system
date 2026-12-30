@@ -37,6 +37,8 @@
 #                                   mientras la sellada da la nueva (5-nov-2026)
 #     avif <ruta> <_fichero>        pedida con «Accept: image/avif», <ruta> sirve <_fichero>:
 #                                   el CDN de una tienda que negocia el formato (15-nov-2026)
+#     options <ruta> <codigo> <METODOS>  la respuesta a OPTIONS, con su Allow (METODOS separados
+#                                   por comas): un receptor que da 404 al GET y admite POST (30-dic-2026)
 #  Los ficheros que empiezan por `_` no se sirven nunca (salvo por un sinsello).
 #
 #  Solo modulos del nucleo: en esta maquina no hay python, y en la de quien
@@ -80,7 +82,7 @@ sub leer { my ($f) = @_; open my $h, '<:raw', $f or return undef; local $/; my $
 
 sub conf {
     my ($raiz) = @_;
-    my %c = (gzip => 1, header => [], status => {}, sinsello => {}, avif => {});
+    my %c = (gzip => 1, header => [], status => {}, sinsello => {}, avif => {}, options => {});
     my $t = leer("$raiz/_prod.txt");
     return \%c unless defined $t;
     for my $l (split /\r?\n/, $t) {
@@ -88,6 +90,7 @@ sub conf {
         if    ($l =~ /^\s*gzip\s+off\s*$/i)                  { $c{gzip} = 0 }
         elsif ($l =~ /^\s*header\s+(\S+)\s+(.+?)\s*$/i)      { push @{$c{header}}, [$1, $2] }
         elsif ($l =~ /^\s*status\s+(\S+)\s+(\d{3})\s*$/i)    { $c{status}{$1} = $2 }
+        elsif ($l =~ /^\s*options\s+(\S+)\s+(\d{3})\s+([A-Z,]+)\s*$/) { $c{options}{$1} = [$2, $3] }
         elsif ($l =~ /^\s*sinsello\s+(\S+)\s+(_[^\s\/\\]+)\s*$/i) { $c{sinsello}{$1} = $2 }
         elsif ($l =~ /^\s*avif\s+(\S+)\s+(_[^\s\/\\]+)\s*$/i)     { $c{avif}{$1} = $2 }
     }
@@ -143,6 +146,12 @@ while (my $c = $s->accept) {
         close $c; next;
     }
     my $cf = conf($raiz);
+
+    if ($met eq 'OPTIONS' && $cf->{options}{$sinq}) {
+        my ($oc, $om) = @{ $cf->{options}{$sinq} };
+        anotar($host, $ruta, $oc);
+        responder($c, $oc, ["Allow: $om"], '', 0); close $c; next;
+    }
 
     my $rel = $sinq; $rel =~ s{^/+}{};
     my $f;

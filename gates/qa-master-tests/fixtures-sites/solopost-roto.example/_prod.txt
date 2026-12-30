@@ -1,0 +1,1 @@
+# /api/leads no existe: 404 al GET y a OPTIONS
