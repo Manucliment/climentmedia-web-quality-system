@@ -6997,7 +6997,7 @@ sub lente_estructura {
             my $m_local = md5_hex($local);
             my $m_serv  = md5_hex($serv);
             if (@subidas) {
-                (my $rel = substr($f, length $opt{repo})) =~ s{^/+}{};
+                (my $rel = substr($f, length $opt{repo})) =~ s{/{2,}}{/}g; $rel =~ s{^/+}{};   # /gracias/ + /index.html
                 my $sin = $serv; $sin =~ s/\?v=[A-Za-z0-9._-]+//g if $rel =~ /\.html$/;   # como la puerta: el sello no es un cambio
                 $serv_h{$rel} = [ $path, substr(md5_hex($sin), 0, 8), length $serv ];
             }

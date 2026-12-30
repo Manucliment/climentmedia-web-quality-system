@@ -844,16 +844,18 @@ texto  "sello · y nombra la hoja"                           SI "/css/styles.css
 # 30-dic-2026 · EST-09 CONTRA LA ULTIMA SUBIDA. Compara lo servido con la huella que dejo la puerta, no con la rama
 #    sacada: el mismo arbol con piezas sin subir (sello-web-sin-subir) es FALLO sin registro (arriba) y PASA con el.
 #    Los rojos: servido algo que no subio nadie, y servida la subida anterior a la ultima.
-SUB="$(mktemp -d)"; cp -r fixtures-repos/sello-web-sin-subir "$SUB/web"; mkdir -p "$SUB/web/_deploy"
+SUB="$(mktemp -d)"; cp -r fixtures-repos/sello-web-sin-subir "$SUB/web"; mkdir -p "$SUB/web/_deploy" "$SUB/web/gracias"; cp fixtures-sites/sello.example/gracias/index.html "$SUB/web/gracias/"
 reg() { # <fecha o -> <sufijo que ensucia la huella de la hoja, o vacio>
   echo "# huellas-v2 (html sin sellos ?v=)"; [ "$1" = - ] || echo "# subida $1"
-  perl -MDigest::MD5=md5_hex -e 'my ($d, $x) = @ARGV; for my $r ("css/styles.css", "index.html") { open my $f, "<:raw", "$d/$r" or die; local $/; my $t = <$f>;
+  perl -MDigest::MD5=md5_hex -e 'my ($d, $x) = @ARGV; for my $r ("css/styles.css", "gracias/index.html", "index.html") { open my $f, "<:raw", "$d/$r" or die; local $/; my $t = <$f>;
     $t =~ s/\?v=[A-Za-z0-9._-]+//g if $r =~ /html$/; $t .= $x if $r =~ /css$/; printf "%s %d %s\n", substr(md5_hex($t), 0, 8), length $t, $r }' fixtures-sites/sello.example "$2"
 }
 SUBQ="perl $QA http://sello.example/ --repo $SUB/web --solo estructura --una-sola --sin-recibo --cache $CACHE"
 reg 2026-12-30T10:00:00 "" > "$SUB/web/_deploy/.desplegado-huellas.txt"
 espera "subida · servida la ultima, arbol con piezas sin subir" PASA EST-09 $SUBQ
 texto  "subida · y dice cuantos no han subido"              SI "1 de ellos son distintos en este arbol" $SUBQ
+# La pagina que entra con barra final se buscaba como gracias//index.html, y no estaba en ningun registro: FALLO en cuatro webs.
+espera "subida · una pagina pedida con barra final"          PASA  EST-09 $SUBQ --gracias /gracias/
 reg - "" > "$SUB/web/_deploy/.desplegado-huellas.txt"
 espera "subida · un registro de antes, sin fecha dentro"    PASA  EST-09 $SUBQ
 reg 2026-12-30T10:00:00 "x" > "$SUB/web/_deploy/.desplegado-huellas.txt"
